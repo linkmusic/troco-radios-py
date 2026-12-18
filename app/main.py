@@ -311,38 +311,27 @@ app.add_middleware(_SettingsMiddleware)
 # O router oficial vem antes: /login e /dashboard precisam casar antes
 # do curinga /{mount_name} do routes.router. Os adaptadores da API oficial
 # (/api/station/...) também vão antes, pelo mesmo motivo.
-# Documentação do usuário em português (/docs): guia do Troço Rádios.
+# Ajuda/Documentação (/docs): igual ao AzuraCast oficial, abre a
+# documentação oficial.
 # Tem que vir ANTES do routes.router: o curinga /{mount_name} dele casa
 # com "/docs" e devolveria "Mount point não encontrado" antes de chegar
 # aqui. Os links de ajuda do painel apontam para /docs/... (ex.:
 # /docs/user-guide/streaming-software/); cada um cai na seção certa.
-_DOCS_ANCHORS = {
-    "getting-started/updates": "visao-geral",
-    "getting-started/updates/release-channels": "visao-geral",
-    "user-guide/playlists/advanced": "playlists",
-    "user-guide/streaming-software": "ao-vivo",
-    "help/optimizing": "solucao-de-problemas",
-    "help/troubleshooting": "solucao-de-problemas",
-    "user-guide/stations": "estacoes",
-    "user-guide/media": "midia",
-    "user-guide/public-pages": "paginas-publicas",
-}
-
-
 @app.get("/docs", include_in_schema=False)
 def docs_index():
-    return FileResponse(BASE / "app" / "docs_pt.html",
-                        media_type="text/html")
+    # Igual ao AzuraCast oficial: Ajuda/Documentação abre a
+    # documentação oficial.
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse("https://www.azuracast.com/docs/",
+                            status_code=302)
 
 
 @app.get("/docs/{path:path}", include_in_schema=False)
 def docs_page(path: str):
-    anchor = _DOCS_ANCHORS.get(path.rstrip("/"), "")
-    if anchor:
-        from fastapi.responses import RedirectResponse
-        return RedirectResponse(f"/docs#{anchor}", status_code=302)
-    return FileResponse(BASE / "app" / "docs_pt.html",
-                        media_type="text/html")
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse(
+        f"https://www.azuracast.com/docs/{path.lstrip('/')}",
+        status_code=302)
 
 
 app.include_router(oficial.router)

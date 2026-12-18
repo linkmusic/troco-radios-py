@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.151 — Ajuda/Documentação igual ao oficial
+
+- A aba Ajuda/Documentação abre a documentação oficial do
+  AzuraCast (`azuracast.com/docs`), nos mesmos caminhos, como no
+  painel oficial.
+
 ## 2.0.150 — atualizador do instalador
 
 - Rodar o instalador de novo (atualização) falhava com "dubious
