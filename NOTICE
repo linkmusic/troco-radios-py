@@ -1,0 +1,40 @@
+Troço Rádios Py
+Copyright (C) 2026 Antônio Flávio / Troço Digital
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, version 3 of the License.
+See the LICENSE file for the full text.
+
+Attribution and third-party components
+--------------------------------------
+
+- The web interface in frontend/ is based on the AzuraCast frontend
+  (https://www.azuracast.com/, https://github.com/AzuraCast/AzuraCast),
+  Copyright (C) the AzuraCast contributors, licensed under the GNU
+  Affero General Public License v3. Troço Rádios Py is a modified
+  version: branding, colors and Portuguese texts were changed, and
+  the PHP backend was replaced by a Python engine. The exact
+  frontend changes are preserved in
+  docs/troco-radios-frontend.patch, with rebuild instructions in
+  docs/troco-radios-frontend.md, so the corresponding source of the
+  compiled bundle in frontend/vite_dist/ can be reproduced.
+- "AzuraCast" is a trademark of its respective owners. Troço Rádios
+  Py is not the official AzuraCast, and is not affiliated with or
+  endorsed by the AzuraCast project.
+- The compiled frontend bundle includes third-party JavaScript/CSS
+  libraries distributed under their own licenses (as bundled by the
+  upstream AzuraCast frontend build), including Vue.js (MIT) and
+  Bootstrap (MIT). Roboto font files are licensed under the Apache
+  License 2.0.
+- The optional listener map downloaded by scripts/fetch_maps.sh uses
+  Protomaps basemap data derived from OpenStreetMap. Map data:
+  © OpenStreetMap contributors, available under the Open Database
+  License (ODbL). The map files are not distributed in this
+  repository.
+- Python dependencies are listed in requirements.txt and remain
+  under their respective licenses. FFmpeg is a system dependency and
+  is not bundled.
+- Station site/app templates are not included in this repository;
+  operators may add their own under templates/ under their own
+  rights and licenses.

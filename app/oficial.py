@@ -1,0 +1,416 @@
+"""Páginas do frontend oficial do AzuraCast (Vue) servidas pelo motor Python.
+
+O login oficial é um form HTML comum (POST form-encoded na própria URL),
+não uma chamada JSON — por isso ele vive aqui como rota de página, e não
+no /api. O painel (dashboard) é um SPA com roteador em modo history, então
+o mesmo shell serve /dashboard, /profile, /admin/* e /station/*.
+
+Autenticação: o Vue não manda Authorization; ele usa o cookie de sessão
+`azura_token`, como o AzuraCast original. O token é o mesmo api_key do
+nosso /api/login, só entregue por cookie.
+"""
+
+import html as _html
+import json
+import threading
+import time as _time
+from pathlib import Path
+
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from auth import (GLOBAL_PERMISSIONS, STATION_PERMISSIONS,
+                  get_or_create_api_token, get_user_by_token,
+                  revoke_api_token, user_permissions,
+                  verify_password)
+from database import (analytics_level, client_ip_from_request,
+                      get_conn, get_settings, setting_bool)
+
+BASE = Path(__file__).resolve().parent.parent
+LOGIN_FILE = BASE / "frontend" / "oficial" / "index.html"
+
+router = APIRouter()
+
+COOKIE_NAME = "azura_token"
+
+
+
+def _user_from_request(request: Request):
+    token = request.cookies.get(COOKIE_NAME) or ""
+    auth = request.headers.get("authorization", "")
+    if auth.startswith("Bearer "):
+        token = auth[7:]
+    return get_user_by_token(token) if token else None
+
+
+def _permissions(user):
+    # Fonte única em auth.user_permissions (inclui o papel principal
+    # users.role_id, que esta cópia ignorava, e não promove permissão
+    # de estação sem station_id a global).
+    return user_permissions(user)
+
+
+def _login_html(error: str | None = None) -> str:
+    text = LOGIN_FILE.read_text(encoding="utf-8")
+    # Login é a porta da marca: SEMPRE preto + laranja (identidade
+    # Troço), independente do public_theme. O public_theme (light/
+    # dark/browser) vale só nas páginas públicas da estação; aplicar
+    # ele aqui (2.0.128) deixava o card do login branco fora da
+    # identidade quando o tema público era light. O CSS da marca vai
+    # ANTES do CSS/fundo personalizados da Marca (injetados abaixo,
+    # mais perto do </head>): branding customizado continua vencendo.
+    text = text.replace('data-bs-theme="light"',
+                        'data-bs-theme="dark"', 1)
+    if 'data-bs-theme="' not in text:
+        text = text.replace("<html", '<html data-bs-theme="dark"', 1)
+    text = text.replace(
+        "</head>",
+        "<style>/* Troço Rádios: login preto da marca */"
+        "html{color-scheme:dark}"
+        "body.page-minimal{background-color:#000;color:#f5f5f5}"
+        ".public-page .card{background-color:#111;"
+        "border:1px solid #262626;color:#f5f5f5;"
+        "box-shadow:0 12px 40px rgba(0,0,0,.6)}"
+        ".public-page .card-title{color:#fff}"
+        ".public-page .card-subtitle,.public-page .text-muted{"
+        "color:#a3a3a3!important}"
+        ".public-page .form-control{background-color:#171717;"
+        "border-color:#333;color:#f5f5f5}"
+        ".public-page .form-control:focus{background-color:#171717;"
+        "border-color:#ff6b00;color:#fff;"
+        "box-shadow:0 0 0 .25rem rgba(255,107,0,.25)}"
+        ".public-page .form-control::placeholder{color:#737373}"
+        ".public-page .btn-primary{--bs-btn-bg:#ff6b00;"
+        "--bs-btn-border-color:#ff6b00;--bs-btn-color:#fff;"
+        "--bs-btn-hover-bg:#e65c00;--bs-btn-hover-border-color:#e65c00;"
+        "--bs-btn-hover-color:#fff;--bs-btn-active-bg:#cc5600;"
+        "--bs-btn-active-border-color:#cc5600}"
+        ".public-page a{color:#fb923c}"
+        "</style></head>", 1)
+    try:
+        settings = get_settings()
+        site_name = str(settings.get("site_name")
+                        or "Troço Rádios").strip()
+        hide_product = setting_bool(settings, "hide_product_name", False)
+        text = text.replace(
+            "hideProductName: true",
+            "hideProductName: " + ("true" if hide_product else "false"))
+        text = text.replace(
+            "instanceName: 'Troço Rádios'",
+            "instanceName: " + json.dumps(site_name, ensure_ascii=False))
+        text = text.replace(
+            "<title>Troço Rádios</title>",
+            f"<title>{_html.escape(site_name)}</title>")
+        # public_theme NÃO entra no login (ver acima): ele só rege as
+        # páginas públicas da estação (public_pages._shell).
+        if str(settings.get("admin_custom_browser_icon_url")
+               or "").strip():
+            text = text.replace(
+                'href="/favicon.ico"',
+                'href="/api/admin/custom_assets/browser_icon/file"', 1)
+        # CSS/JS público da Marca também vale no login (descrição do
+        # campo no formulário oficial).
+        css = str(settings.get("public_custom_css") or "").strip()
+        if css:
+            text = text.replace(
+                "</head>",
+                "<style>" + css.replace("</style", "<\\/style")
+                + "</style></head>", 1)
+        js = str(settings.get("public_custom_js") or "").strip()
+        if js:
+            text = text.replace(
+                "</body>",
+                "<script>" + js.replace("</script", "<\\/script")
+                + "</script></body>", 1)
+        background = str(settings.get("admin_custom_background_url")
+                         or "").strip()
+        if background:
+            text = text.replace(
+                "</head>",
+                "<style>body{background-image:url("
+                "'/api/admin/custom_assets/background/file');"
+                "background-size:cover;background-position:center;}"
+                "</style></head>", 1)
+    except Exception:
+        pass
+    if error:
+        alert = (
+            '<div class="alert alert-danger alert-dismissible fade show" '
+            'role="alert" style="position:fixed;top:1rem;left:50%;transform:'
+            'translateX(-50%);z-index:9999;max-width:480px;width:calc(100% - 2rem)">'
+            f"{_html.escape(error)}"
+            '<button type="button" class="btn-close" data-bs-dismiss="alert"'
+            ' aria-label="Fechar"></button></div>'
+        )
+        text = text.replace('<div id="app"></div>', alert + '<div id="app"></div>')
+    return text
+
+
+# Freio de força bruta no login (em memória, por processo): sem ele o
+# form oficial aceitava tentativas ilimitadas. 10 falhas em 10 min por
+# (IP, e-mail) -> 429 até a janela passar; sucesso limpa o contador.
+_LOGIN_FAILURES: dict = {}
+_LOGIN_LOCK = threading.Lock()
+_LOGIN_MAX_FAILURES = 10
+_LOGIN_WINDOW = 600
+# Hash descartável: verificar contra ele quando o e-mail não existe
+# iguala o tempo de resposta (não entrega se a conta existe).
+_DUMMY_HASH = "0" * 32 + "$" + "0" * 64
+
+
+def _client_ip(request: Request) -> str:
+    """IP conforme ip_source (Configurações > Segurança)."""
+    return client_ip_from_request(request)
+
+
+def _login_blocked(key) -> bool:
+    now = _time.time()
+    with _LOGIN_LOCK:
+        hits = [t for t in _LOGIN_FAILURES.get(key, [])
+                if now - t < _LOGIN_WINDOW]
+        _LOGIN_FAILURES[key] = hits
+        return len(hits) >= _LOGIN_MAX_FAILURES
+
+
+def _login_failed(key) -> None:
+    with _LOGIN_LOCK:
+        _LOGIN_FAILURES.setdefault(key, []).append(_time.time())
+        # Não deixar o dict crescer sem limite com e-mails inventados.
+        if len(_LOGIN_FAILURES) > 5000:
+            now = _time.time()
+            for k in [k for k, v in _LOGIN_FAILURES.items()
+                      if not v or now - v[-1] >= _LOGIN_WINDOW]:
+                _LOGIN_FAILURES.pop(k, None)
+
+
+def _set_session_cookie(resp, request: Request, token: str,
+                        max_age=None) -> None:
+    # Secure quando a requisição chegou por HTTPS (atrás do túnel/proxy
+    # vale o x-forwarded-proto); em HTTP local continua funcionando.
+    proto = (request.headers.get("x-forwarded-proto")
+             or request.url.scheme or "")
+    secure = (proto.split(",")[0].strip() == "https"
+              or setting_bool(get_settings(), "always_use_ssl", False))
+    resp.set_cookie(COOKIE_NAME, token, httponly=True, samesite="lax",
+                    secure=secure, path="/", max_age=max_age)
+
+
+@router.get("/login")
+def login_page(request: Request):
+    # Link mágico do admin: /login?token=... entra direto, sem senha.
+    token = request.query_params.get("token") or ""
+    if token:
+        import hashlib
+        import time
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        conn = get_conn()
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS login_tokens ("
+            " id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER,"
+            " token_hash TEXT, comment TEXT, type TEXT,"
+            " expires_at INTEGER, created_at INTEGER)")
+        row = conn.execute(
+            "SELECT lt.*, u.email, u.id AS user_id, u.totp_enabled"
+            " FROM login_tokens lt JOIN users u ON u.id=lt.user_id"
+            " WHERE lt.token_hash=?", (token_hash,)).fetchone()
+        if row and int(row["expires_at"] or 0) > int(time.time()):
+            user_id = row["user_id"]
+            conn.execute("DELETE FROM login_tokens WHERE id=?", (row["id"],))
+            conn.commit()
+            conn.close()
+            if row["totp_enabled"]:
+                # Link mágico NÃO ignora o 2FA: quem ligou o segundo
+                # fator entra com senha + código (o link é consumido).
+                return HTMLResponse(
+                    _login_html("Esta conta usa autenticação em dois "
+                                "fatores. Entre com e-mail, senha e o "
+                                "código do aplicativo autenticador."),
+                    status_code=401)
+            api_token = get_or_create_api_token(user_id, "login-token")
+            resp = RedirectResponse(url="/dashboard", status_code=303)
+            _set_session_cookie(resp, request, api_token)
+            return resp
+        conn.close()
+        return HTMLResponse(
+            _login_html("Link de login inválido ou expirado."),
+            status_code=401)
+    return HTMLResponse(_login_html())
+
+
+@router.post("/login")
+def login_submit(request: Request, username: str = Form(),
+                 password: str = Form(), remember: str = Form(default="")):
+    key = (_client_ip(request), username.strip().lower())
+    if _login_blocked(key):
+        return HTMLResponse(
+            _login_html("Muitas tentativas de login. Aguarde alguns "
+                        "minutos e tente novamente."),
+            status_code=429)
+    conn = get_conn()
+    row = conn.execute(
+        "SELECT * FROM users WHERE email=? COLLATE NOCASE",
+        (username.strip(),)).fetchone()
+    conn.close()
+    if not row:
+        verify_password(password, _DUMMY_HASH)
+    if not row or not verify_password(password, row["password_hash"]):
+        _login_failed(key)
+        return HTMLResponse(
+            _login_html("E-mail ou senha inválidos. Tente novamente."),
+            status_code=401)
+    with _LOGIN_LOCK:
+        _LOGIN_FAILURES.pop(key, None)
+    if row["totp_enabled"]:
+        # O form oficial não tem etapa de 2FA; quem usa 2FA entra pelo
+        # painel antigo (/api/login + código) por enquanto.
+        return HTMLResponse(
+            _login_html("Esta conta usa autenticação em dois fatores. "
+                        "Entre pelo painel antigo para digitar o código."),
+            status_code=401)
+    token = get_or_create_api_token(row["id"], "oficial")
+    resp = RedirectResponse(url="/dashboard", status_code=303)
+    _set_session_cookie(resp, request, token,
+                        max_age=(30 * 86400 if remember else None))
+    return resp
+
+
+@router.get("/logout")
+def logout_page(request: Request):
+    token = request.cookies.get(COOKIE_NAME) or ""
+    if token:
+        revoke_api_token(token)
+    resp = RedirectResponse(url="/login", status_code=303)
+    proto = (request.headers.get("x-forwarded-proto")
+             or request.url.scheme or "")
+    resp.delete_cookie(COOKIE_NAME, path="/", httponly=True,
+                       samesite="lax",
+                       secure=(proto.split(",")[0].strip() == "https"))
+    return resp
+
+
+def _dashboard_html(user) -> str:
+    from version import get_version
+    # Nome/analytics/capa do Admin valem no painel (antes fixos:
+    # trocar o nome da instância ou desligar analytics não mudava
+    # nada na tela).
+    _settings = get_settings()
+    _analytics = analytics_level(_settings)
+    # Preferências do usuário (admin > usuário): idioma, fuso e 24h
+    # valem no painel (antes salvavam e a tela ficava fixa em pt_BR).
+    _prefs = {k.rsplit(":", 1)[-1]: v for k, v in _settings.items()
+              if k.startswith(f"user:{user['id']}:")}
+    _locales = {"pt_BR": ("pt", "pt-BR"), "en_US": ("en", "en-US"),
+                "es_ES": ("es", "es-ES")}
+    _locale = _prefs.get("locale") if _prefs.get("locale") in _locales \
+        else "pt_BR"
+    _time_config = {}
+    if _prefs.get("timezone"):
+        _time_config["timeZone"] = _prefs["timezone"]
+    if "show_24_hour_time" in _prefs:
+        _time_config["hourCycle"] = (
+            "h23" if _prefs["show_24_hour_time"] == "1" else "h12")
+    _site_name = str(_settings.get("site_name") or "Troço Rádios")
+    _favicon = ("/api/admin/custom_assets/browser_icon/file"
+                if str(_settings.get("admin_custom_browser_icon_url")
+                       or "").strip() else "/favicon.ico")
+    _internal_css = str(_settings.get("internal_custom_css")
+                        or "").strip()
+    _internal_style = (
+        "<style>" + _internal_css.replace("</style", "<\\/style")
+        + "</style>\n" if _internal_css else "")
+    globals_ = {
+        "locale": _locale,
+        "localeShort": _locales[_locale][0],
+        "localeWithDashes": _locales[_locale][1],
+        "timeConfig": _time_config or None,
+        "apiCsrf": None,
+        "dashboardProps": {
+            "instanceName": _settings.get("site_name") or "Troço Rádios",
+            "homeUrl": "/dashboard",
+            "logoutUrl": "/logout",
+            "version": get_version(),
+            "isDocker": False,
+            "platform": "Python",
+            "showCharts": True,
+            "showAlbumArt": not setting_bool(
+                _settings, "hide_album_art", False),
+            "supportedLocales": {"pt_BR": "Português (Brasil)",
+                                 "en_US": "English",
+                                 "es_ES": "Español"},
+            # "all" (padrão do oficial): o painel coleta ouvintes e
+            # histórico; "none" escondia as abas Clientes/Navegadores/
+            # Países dos relatórios da estação no Vue.
+            "analyticsLevel": _analytics,
+        },
+        "user": {"id": user["id"],
+                 "displayName": user.get("name") or user["email"],
+                 "permissions": _permissions(user)},
+        "notifications": [],
+        "componentProps": [],
+    }
+    data = json.dumps(globals_, ensure_ascii=False).replace("</", "<\\/")
+    return f"""<!DOCTYPE html>
+<html lang="pt-BR" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ff6b00">
+<meta property="og:title" content="{_html.escape(_site_name, quote=True)}">
+<meta property="og:description" content="Painel da rádio — {_html.escape(_site_name, quote=True)}.">
+<meta property="og:image" content="/static/img/favicon-troco-radios.png">
+<meta name="twitter:card" content="summary">
+<title>{_html.escape(_site_name)}</title>
+<link rel="icon" href="{_favicon}">
+<link rel="stylesheet" href="/static/vite_dist/assets/Layout-Dx0ql2RE.css">
+{_internal_style}
+<!-- Crossfade, AutoCue, ReplayGain e pós-processamento fora do painel (CPU); desligados no motor. -->
+<script src="/static/hide-fields.js?v=2.0.142"></script>
+</head>
+<body class="page-full">
+<div id="app"></div>
+<script type="module" src="/static/vite_dist/assets/Dashboard-BUmeID5A.js"></script>
+<script type="module">
+  const GLOBALS = {data};
+  const tryMount = () => {{
+    if (window.vueComponent) {{
+      window.vueComponent('#app', GLOBALS);
+    }} else {{
+      setTimeout(tryMount, 100);
+    }}
+  }};
+  tryMount();
+</script>
+</body>
+</html>"""
+
+
+def _dashboard_page(request: Request):
+    user = _user_from_request(request)
+    if not user:
+        return RedirectResponse(url="/login", status_code=303)
+    return HTMLResponse(_dashboard_html(user))
+
+
+@router.get("/dashboard")
+def dashboard_page(request: Request):
+    return _dashboard_page(request)
+
+
+@router.get("/profile")
+def profile_page(request: Request):
+    return _dashboard_page(request)
+
+
+@router.get("/admin")
+def admin_page(request: Request):
+    return _dashboard_page(request)
+
+
+@router.get("/admin/{rest:path}")
+def admin_subpage(request: Request, rest: str):
+    return _dashboard_page(request)
+
+
+@router.get("/station/{rest:path}")
+def station_page(request: Request, rest: str):
+    return _dashboard_page(request)

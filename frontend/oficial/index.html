@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ff6b00">
+<meta property="og:title" content="Troço Rádios">
+<meta property="og:description" content="Painel da rádio — Troço Rádios.">
+<meta property="og:image" content="/static/img/favicon-troco-radios.png">
+<meta name="twitter:card" content="summary">
+<title>Troço Rádios</title>
+<link rel="icon" type="image/png" href="/favicon.ico">
+<link rel="stylesheet" href="/static/vite_dist/assets/Layout-Dx0ql2RE.css">
+</head>
+<body class="page-minimal">
+<div id="app"></div>
+<script type="module" src="/static/vite_dist/assets/Login-QXtwg48n.js"></script>
+<script type="module">
+  const tryMount = () => {
+    if (window.vueComponent) {
+      window.vueComponent('#app', {
+        locale: 'pt_BR',
+        localeShort: 'pt',
+        localeWithDashes: 'pt-BR',
+        timeConfig: null,
+        apiCsrf: null,
+        dashboardProps: null,
+        user: null,
+        notifications: [],
+        componentProps: {
+          hideProductName: true,
+          instanceName: 'Troço Rádios',
+          forgotPasswordUrl: '#',
+          webAuthnUrl: '/api/login/passkey/options'
+        }
+      });
+    } else {
+      setTimeout(tryMount, 100);
+    }
+  };
+  tryMount();
+</script>
+</body>
+</html>

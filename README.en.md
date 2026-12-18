@@ -1,0 +1,60 @@
+# Troço Rádios Py
+
+A lightweight web radio panel in **Python (FastAPI) + SQLite** — no
+Docker, no MariaDB, no Redis. The interface is based on the
+[AzuraCast](https://www.azuracast.com/) Vue frontend, rebranded as
+Troço Rádios (black and orange) with Portuguese texts; the streaming
+engine, AutoDJ, API and database were rewritten in Python for small
+VPSs.
+
+> **Beta.** Test before migrating real stations and back up first.
+> This is **not** the official AzuraCast and is not affiliated with
+> or endorsed by the AzuraCast project.
+
+## Quick install (Ubuntu/Debian)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash
+```
+
+The installer creates a `troco-radios` service user, installs to
+`/opt/troco-radios-py`, generates a strong initial password, starts
+the `troco-radios` systemd service and prints the URL and login
+**once**. Change the password on first sign-in.
+
+It runs comfortably on a **1 CPU / 300 MB RAM VPS** for one station
+(measured at ~174 MB, ~250 MB peak, 15–30% of one core); use
+512 MB–1 GB for several stations or production headroom.
+
+Default ports: `8000` panel/public pages/streams, `8001` live
+encoder/DJ, `2022` media SFTP. Put the panel behind HTTPS before
+exposing it. The built-in Cloudflare tunnel is **off by default**
+(`ENABLE_TUNNEL=1` to enable).
+
+## Manual run
+
+```bash
+git clone https://github.com/linkmusic/troco-radios-py.git
+cd troco-radios-py
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+TROCO_ADMIN_EMAIL=you@example.com \
+TROCO_ADMIN_PASSWORD='change-this-password' \
+python3 main.py
+```
+
+Open <http://localhost:8000>. Without `TROCO_ADMIN_PASSWORD`, the
+first run creates `admin@localhost` with a random password printed
+once to the log. There is no known default password.
+
+Data lives in `data/` (SQLite database, media, backups, recordings).
+Never commit `data/`, `.env` or backups. See
+[`.env.example`](.env.example) for configuration and the
+[Portuguese README](README.md) for the full documentation.
+
+## License
+
+GNU AGPL-3.0 — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). The
+interface derives from the AzuraCast frontend (AGPL-3.0); changes are
+in `docs/troco-radios-frontend.patch`.

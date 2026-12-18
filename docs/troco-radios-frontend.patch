@@ -1,0 +1,466 @@
+diff --git a/frontend/components/Admin/Backups.vue b/frontend/components/Admin/Backups.vue
+index eb58e94..b831d91 100644
+--- a/frontend/components/Admin/Backups.vue
++++ b/frontend/components/Admin/Backups.vue
+@@ -65,12 +65,34 @@
+             >
+                 <div class="card-body">
+                     <p class="card-text">
+-                        {{ $gettext('To restore a backup from your host computer, run:') }}
++                        {{ $gettext('Send a backup file (.zip) from your computer to restore it here.') }}
+                     </p>
+ 
+-                    <pre v-if="props.isDocker"><code>./docker.sh restore path_to_backup.zip</code></pre>
+-                    <pre
+-                        v-else><code>/var/azuracast/www/bin/console azuracast:restore path_to_backup.zip</code></pre>
++                    <input
++                        ref="$restoreFile"
++                        type="file"
++                        accept=".zip,.tar.gz,.tgz"
++                        class="d-none"
++                        @change="doRestoreUpload"
++                    >
++                    <button
++                        type="button"
++                        class="btn btn-primary"
++                        :disabled="isRestoring"
++                        @click="() => $restoreFile?.click()"
++                    >
++                        <icon-ic-upload/>
++
++                        <span>
++                            {{ $gettext('Restore Backup') }}
++                        </span>
++                    </button>
++                    <p
++                        v-if="isRestoring"
++                        class="card-text mt-2"
++                    >
++                        {{ $gettext('Restoring backup, please wait...') }}
++                    </p>
+ 
+                     <p class="card-text text-warning">
+                         {{
+@@ -147,7 +169,7 @@
+ </template>
+ 
+ <script setup lang="ts">
+-import { useTemplateRef } from "vue";
++import { ref, useTemplateRef } from "vue";
+ import AdminBackupsConfigureModal from "~/components/Admin/Backups/ConfigureModal.vue";
+ import AdminBackupsLastOutputModal from "~/components/Admin/Backups/LastOutputModal.vue";
+ import AdminBackupsRunBackupModal from "~/components/Admin/Backups/RunBackupModal.vue";
+@@ -155,6 +177,7 @@ import { BackupSettings } from "~/components/Admin/BackupsWrapper.vue";
+ import EnabledBadge from "~/components/Common/Badges/EnabledBadge.vue";
+ import CardPage from "~/components/Common/CardPage.vue";
+ import DataTable, { DataTableField } from "~/components/Common/DataTable.vue";
++import { useNotify } from "~/components/Common/Toasts/useNotify.ts";
+ import {
+     ApiAdminBackup,
+     ApiAdminVueBackupProps,
+@@ -165,12 +188,14 @@ import formatFileSize from "~/functions/formatFileSize";
+ import { useApiRouter } from "~/functions/useApiRouter.ts";
+ import { HasRelistEmit } from "~/functions/useBaseEditModal.ts";
+ import useConfirmAndDelete from "~/functions/useConfirmAndDelete";
++import { getErrorAsString, useAxios } from "~/vendor/axios";
+ import { useAzuraCast } from "~/vendor/azuracast";
+ import { useTranslate } from "~/vendor/gettext";
+ import { useLuxon } from "~/vendor/luxon";
+ import IconIcAssignment from "~icons/ic/baseline-assignment";
+ import IconIcSend from "~icons/ic/baseline-send";
+ import IconIcSettings from "~icons/ic/baseline-settings";
++import IconIcUpload from "~icons/ic/baseline-upload";
+ 
+ const props = defineProps<
+     ApiAdminVueBackupProps & {
+@@ -184,6 +209,34 @@ const { getApiUrl } = useApiRouter();
+ const listUrl = getApiUrl("/admin/backups");
+ const runBackupUrl = getApiUrl("/admin/backups/run");
+ const settingsUrl = getApiUrl("/admin/settings/backup");
++const restoreUrl = getApiUrl("/admin/restore");
++
++const { axios } = useAxios();
++const { notifySuccess, notifyError } = useNotify();
++const isRestoring = ref(false);
++const $restoreFile = useTemplateRef("$restoreFile");
++
++const doRestoreUpload = async (event: Event) => {
++    const input = event.target as HTMLInputElement;
++    const file = input.files?.[0];
++    if (!file) {
++        return;
++    }
++
++    isRestoring.value = true;
++    try {
++        const formData = new FormData();
++        formData.append("file", file);
++        await axios.post(restoreUrl, formData);
++        notifySuccess($gettext("Backup restored successfully."));
++        await relist();
++    } catch (error) {
++        notifyError(getErrorAsString(error));
++    } finally {
++        isRestoring.value = false;
++        input.value = "";
++    }
++};
+ 
+ const { $gettext } = useTranslate();
+ const { timeConfig } = useAzuraCast();
+diff --git a/frontend/components/Common/Audio/AudioPlayer.vue b/frontend/components/Common/Audio/AudioPlayer.vue
+index 3843e0c..d643ad9 100644
+--- a/frontend/components/Common/Audio/AudioPlayer.vue
++++ b/frontend/components/Common/Audio/AudioPlayer.vue
+@@ -30,6 +30,50 @@ const $audio = useTemplateRef("$audio");
+ const hls = ref<Hls | null>(null);
+ const bc = ref<BroadcastChannel | null>(null);
+ 
++// Recuperação de trava (Troço Rádios): quando o ao vivo acaba, o stream
++// fica ~2 s sem dados e o <audio> pode travar mudo para sempre sem
++// disparar erro — o oficial só tentava de novo em erro de rede. O vigia
++// abaixo recarrega o stream se o tempo ficar mais de 6 s sem avançar.
++const lastAdvanceAt = ref(0);
++const lastCurrentTime = ref(-1);
++const hasStarted = ref(false);
++let stallCheck: ReturnType<typeof setInterval> | null = null;
++
++const stopStallWatch = () => {
++    if (stallCheck !== null) {
++        clearInterval(stallCheck);
++        stallCheck = null;
++    }
++};
++
++const startStallWatch = () => {
++    stopStallWatch();
++    hasStarted.value = false;
++    lastCurrentTime.value = -1;
++    lastAdvanceAt.value = 0;
++    stallCheck = setInterval(() => {
++        if (!isPlaying.value || !$audio.value || $audio.value.paused) {
++            return;
++        }
++        if (!hasStarted.value) {
++            return;
++        }
++        const t = $audio.value.currentTime ?? 0;
++        if (t > lastCurrentTime.value) {
++            lastCurrentTime.value = t;
++            lastAdvanceAt.value = Date.now();
++            return;
++        }
++        if (Date.now() - lastAdvanceAt.value > 6000) {
++            console.log(
++                "Stream travado sem avançar. Reconectando automaticamente...",
++            );
++            lastAdvanceAt.value = Date.now();
++            play();
++        }
++    }, 2000);
++};
++
+ watch(logVolume, (newVol) => {
+     if ($audio.value !== null) {
+         $audio.value.volume = newVol;
+@@ -43,6 +87,7 @@ watch(isMuted, (newMuted) => {
+ });
+ 
+ const stop = () => {
++    stopStallWatch();
+     if ($audio.value !== null) {
+         $audio.value.pause();
+         $audio.value.src = "";
+@@ -81,11 +126,14 @@ const play = () => {
+             const eventTarget = e.target as HTMLAudioElement;
+ 
+             if (
+-                eventTarget.error?.code === MediaError.MEDIA_ERR_NETWORK &&
++                (eventTarget.error?.code ===
++                    MediaError.MEDIA_ERR_NETWORK ||
++                    eventTarget.error?.code ===
++                        MediaError.MEDIA_ERR_DECODE) &&
+                 $audio.value?.src
+             ) {
+                 console.log(
+-                    "Network interrupted stream. Automatically reconnecting shortly...",
++                    "Stream interrompido. Reconectando automaticamente...",
+                 );
+                 setTimeout(() => {
+                     play();
+@@ -93,7 +141,29 @@ const play = () => {
+             }
+         };
+ 
++        $audio.value.onplaying = () => {
++            hasStarted.value = true;
++            lastCurrentTime.value = $audio.value?.currentTime ?? 0;
++            lastAdvanceAt.value = Date.now();
++        };
++
+         $audio.value.onended = () => {
++            // Stream ao vivo (duração infinita) não deveria terminar: se
++            // terminou, o servidor fechou a conexão — tenta de novo em vez
++            // de desligar o player. Arquivo finito termina e para mesmo.
++            const dur = $audio.value?.duration;
++            if (
++                dur === Infinity ||
++                (typeof dur === "number" && Number.isNaN(dur))
++            ) {
++                console.log(
++                    "Stream ao vivo terminou. Reconectando automaticamente...",
++                );
++                setTimeout(() => {
++                    play();
++                }, 2000);
++                return;
++            }
+             stop();
+         };
+ 
+@@ -140,6 +210,8 @@ const play = () => {
+         $audio.value.load();
+         $audio.value.play();
+ 
++        startStallWatch();
++
+         if (bc.value) {
+             bc.value.postMessage("played");
+         }
+@@ -182,6 +254,7 @@ onMounted(() => {
+ });
+ 
+ onScopeDispose(() => {
++    stopStallWatch();
+     if (bc.value) {
+         bc.value.close();
+     }
+diff --git a/frontend/components/Common/PanelFooter.vue b/frontend/components/Common/PanelFooter.vue
+index 80713a8..541c1b0 100644
+--- a/frontend/components/Common/PanelFooter.vue
++++ b/frontend/components/Common/PanelFooter.vue
+@@ -1,21 +1,10 @@
+ <template>
+     <footer id="footer">
+-        {{ $gettext('Powered by') }}
+-        <a
+-            href="https://www.azuracast.com/"
+-            target="_blank"
+-        >AzuraCast</a>
++        Troço Rádios
+         &bull;
+         <span v-html="version"/>
+         &bull;
+-        <span v-html="platform"/><br>
+-        {{ $gettext('Like our software?') }}
+-        <a
+-            href="https://donate.azuracast.com/"
+-            target="_blank"
+-        >
+-            {{ $gettext('Donate to support AzuraCast!') }}
+-        </a>
++        <span v-html="platform"/>
+     </footer>
+ </template>
+ 
+diff --git a/frontend/components/Layout/DashboardLayout.vue b/frontend/components/Layout/DashboardLayout.vue
+index e6c2fb8..5266eeb 100644
+--- a/frontend/components/Layout/DashboardLayout.vue
++++ b/frontend/components/Layout/DashboardLayout.vue
+@@ -23,8 +23,7 @@
+             class="navbar-brand ms-0 me-auto"
+             :to="{ name: 'dashboard' }"
+         >
+-            azura<strong>cast</strong>
+-            <small v-if="instanceName">{{ instanceName }}</small>
++            Troço <strong>Rádios</strong>
+         </router-link>
+ 
+         <div id="radio-player-controls">
+@@ -96,7 +95,7 @@
+                 <li>
+                     <a
+                         class="dropdown-item"
+-                        href="/docs/"
++                        href="/docs"
+                         target="_blank"
+                     >
+                         <icon-ic-support/>
+@@ -106,7 +105,7 @@
+                 <li>
+                     <a
+                         class="dropdown-item"
+-                        href="/docs/help/troubleshooting/"
++                        href="/docs#solucao-de-problemas"
+                         target="_blank"
+                     >
+                         <icon-ic-help/>
+diff --git a/frontend/components/Stations/Logs.vue b/frontend/components/Stations/Logs.vue
+index 2413b96..169d7c8 100644
+--- a/frontend/components/Stations/Logs.vue
++++ b/frontend/components/Stations/Logs.vue
+@@ -1,6 +1,6 @@
+ <template>
+     <div class="row row-of-cards">
+-        <div class="col-md-8">
++        <div class="col-md-12">
+             <section
+                 class="card"
+                 role="region"
+@@ -26,54 +26,6 @@
+ 
+             <streaming-log-modal ref="$modal" />
+         </div>
+-        <div class="col-md-4">
+-            <section
+-                class="card"
+-                role="region"
+-                aria-labelledby="hdr_need_help"
+-            >
+-                <div class="card-header text-bg-primary">
+-                    <h2
+-                        id="hdr_need_help"
+-                        class="card-title"
+-                    >
+-                        {{ $gettext('Need Help?') }}
+-                    </h2>
+-                </div>
+-                <div class="card-body">
+-                    <p class="card-text">
+-                        {{ $gettext('You can find answers for many common questions in our support documents.') }}
+-                    </p>
+-                    <p class="card-text">
+-                        <a
+-                            href="/docs/help/troubleshooting/"
+-                            target="_blank"
+-                        >
+-                            {{ $gettext('Support Documents') }}
+-                        </a>
+-                    </p>
+-                    <p class="card-text">
+-                        {{
+-                            $gettext('If you\'re experiencing a bug or error, you can submit a GitHub issue using the link below.')
+-                        }}
+-                    </p>
+-                </div>
+-                <div class="card-body">
+-                    <a
+-                        class="btn btn-primary"
+-                        role="button"
+-                        href="https://github.com/AzuraCast/AzuraCast/issues/new/choose"
+-                        target="_blank"
+-                    >
+-                        <icon-ic-support/>
+-
+-                        <span>
+-                            {{ $gettext('Add New GitHub Issue') }}
+-                        </span>
+-                    </a>
+-                </div>
+-            </section>
+-        </div>
+     </div>
+ </template>
+ 
+@@ -87,7 +39,6 @@ import { ApiLogType } from "~/entities/ApiInterfaces.ts";
+ import { QueryKeys, queryKeyWithStation } from "~/entities/Queries.ts";
+ import { useApiRouter } from "~/functions/useApiRouter.ts";
+ import { useAxios } from "~/vendor/axios.ts";
+-import IconIcSupport from "~icons/ic/baseline-support";
+ 
+ const { getStationApiUrl } = useApiRouter();
+ const logsUrl = getStationApiUrl("/logs");
+diff --git a/frontend/components/Stations/Streamers/ConnectionInfo.vue b/frontend/components/Stations/Streamers/ConnectionInfo.vue
+index db3553f..ef08d89 100644
+--- a/frontend/components/Stations/Streamers/ConnectionInfo.vue
++++ b/frontend/components/Stations/Streamers/ConnectionInfo.vue
+@@ -60,10 +60,6 @@
+                         {{ $gettext('Port:') }}
+                     </dt>
+                     <dd><code>{{ connectionStreamPort }}</code></dd>
+-                    <dd>
+-                        {{ $gettext('For some clients, use port:') }}
+-                        <code>{{ connectionStreamPort + 1 }}</code>
+-                    </dd>
+                 </template>
+ 
+                 <dt class="mb-1">
+diff --git a/frontend/components/Stations/Streamers/EditModal.vue b/frontend/components/Stations/Streamers/EditModal.vue
+index c18813c..326ecd7 100644
+--- a/frontend/components/Stations/Streamers/EditModal.vue
++++ b/frontend/components/Stations/Streamers/EditModal.vue
+@@ -57,7 +57,7 @@ const formStore = useStationsStreamersForm();
+ const { form, r$, record } = storeToRefs(formStore);
+ const { $reset: resetForm, setEditMode } = formStore;
+ 
+-const { r$: validater$ } = useAppCollectScope("stations-playlists");
++const { r$: validater$ } = useAppCollectScope("stations-streamers");
+ 
+ const {
+     loading,
+diff --git a/frontend/img/generic_song.webp b/frontend/img/generic_song.webp
+index aabda70..f52a45d 100644
+Binary files a/frontend/img/generic_song.webp and b/frontend/img/generic_song.webp differ
+diff --git a/frontend/img/header_bg.webp b/frontend/img/header_bg.webp
+index 0c80ba7..cc2bf33 100644
+Binary files a/frontend/img/header_bg.webp and b/frontend/img/header_bg.webp differ
+diff --git a/frontend/img/hexbg.webp b/frontend/img/hexbg.webp
+index e16076c..c5cad83 100644
+Binary files a/frontend/img/hexbg.webp and b/frontend/img/hexbg.webp differ
+diff --git a/frontend/img/hexbg_dark.webp b/frontend/img/hexbg_dark.webp
+index 60d8b6e..d63026a 100644
+Binary files a/frontend/img/hexbg_dark.webp and b/frontend/img/hexbg_dark.webp differ
+diff --git a/frontend/scss/_root.scss b/frontend/scss/_root.scss
+index 7e8877b..a9fd8b7 100644
+--- a/frontend/scss/_root.scss
++++ b/frontend/scss/_root.scss
+@@ -14,7 +14,7 @@
+     color-scheme: light;
+   }
+ 
+-  --public-page-bg: url('~/img/hexbg_dark.webp');
++  --public-page-bg: url('~/img/troco-bg-dark.webp');
+   --scrollbar-color: #{$gray-800};
+   --bs-info-bg-subtle: #bbdefb;
+   --bs-info-text-emphasis: #2C363D;
+diff --git a/frontend/scss/_variables.scss b/frontend/scss/_variables.scss
+index fd6c4d7..54ca765 100644
+--- a/frontend/scss/_variables.scss
++++ b/frontend/scss/_variables.scss
+@@ -1,4 +1,4 @@
+-$primary: #1e88e5;
++$primary: #ff6b00;
+ $red: #dc3545;
+ 
+ $body-bg: #FFF;
+diff --git a/frontend/scss/overrides/_header.scss b/frontend/scss/overrides/_header.scss
+index 8da3eda..9cfabed 100644
+--- a/frontend/scss/overrides/_header.scss
++++ b/frontend/scss/overrides/_header.scss
+@@ -1,8 +1,8 @@
+ header.navbar {
+-  background-image: url('~/img/header_bg.webp'), linear-gradient(90deg, #0a6fc2 0%, #2196f3 100%);
+-  background-position: top left, center;
++  background-image: linear-gradient(90deg, #c2410c 0%, #ff6b00 100%);
++  background-position: center;
+   background-repeat: no-repeat;
+-  background-size: 500px 100px, cover;
++  background-size: cover;
+ 
+   min-height: $header-nav-height;
+   padding: 1rem;
+diff --git a/frontend/vendor/tanstack.ts b/frontend/vendor/tanstack.ts
+index fb364f6..22f6787 100644
+--- a/frontend/vendor/tanstack.ts
++++ b/frontend/vendor/tanstack.ts
+@@ -6,6 +6,10 @@ const vueQueryPluginOptions: VueQueryPluginOptions = {
+     queryClientConfig: {
+         defaultOptions: {
+             queries: {
++                // Tudo atualiza sozinho, sem recarregar a página: cada
++                // consulta refaz a busca a cada 20 s (páginas que já têm
++                // intervalo próprio usam o delas).
++                refetchInterval: 20 * 1000,
+                 retryDelay: (attemptIndex) =>
+                     Math.min(2500 * 2 ** attemptIndex, 30000),
+             },

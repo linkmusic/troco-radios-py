@@ -1,0 +1,37 @@
+# Dados da instalação — nunca versionar
+data/
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+tunnel_token.txt
+cloudflared
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Logs, backups e mídia local
+*.log
+backups/
+*.zip
+*.tar.gz
+*.tgz
+
+# Mapas opcionais (baixados por scripts/fetch_maps.sh)
+frontend/maps/
+
+# Modelos locais de site/app (conteúdo do operador/cliente)
+templates/*
+!templates/README.md
+
+# Prints e arquivos temporários de desenvolvimento
+preview-*/
+*.bak
+*.bak-*
+.DS_Store
