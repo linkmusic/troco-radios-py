@@ -59,5 +59,23 @@ check("API padrão fuso EN",
       _tam("Fuso horário inválido: X/Y", "en_US") == "Invalid timezone: X/Y")
 check("API PT intacto", _tam("Sem permissão", "pt_BR") == "Sem permissão")
 
+import glob as _glob  # noqa: E402
+import json as _json  # noqa: E402
+_files = sorted(_glob.glob(str(ROOT / "app" / "translations" / "*.json")))
+check("18 arquivos de tradução (pt usa o original)", len(_files) == 18,
+      str(len(_files)))
+_tables = [_json.load(open(f)) for f in _files]
+check("230 mensagens em todos os idiomas",
+      all(len(t) == 230 for t in _tables),
+      str([len(t) for t in _tables]))
+check("mesmas chaves em todos os idiomas",
+      all(set(t) == set(_tables[0]) for t in _tables))
+check("API DE completa",
+      _tam("Arquivo acima do limite de upload", "de_DE")
+      == "Datei überschreitet das Upload-Limit")
+check("modelo DE", _tam("Fuso horário inválido: X/Y", "de_DE")
+      == "Ungültige Zeitzone: X/Y")
+check("modelo JA", "X/Y" in _tam("Fuso horário inválido: X/Y", "ja_JP"))
+
 print(f"\n{ok}/{ok + fail} testes de i18n passaram")
 sys.exit(1 if fail else 0)

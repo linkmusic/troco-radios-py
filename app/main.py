@@ -281,7 +281,8 @@ class _LocaleMiddleware:
                                     k: (translate_api_message(v, locale)
                                         if k in ("message",
                                                  "formatted_message",
-                                                 "detail")
+                                                 "detail", "error",
+                                                 "description")
                                         and isinstance(v, str)
                                         else walk(v))
                                     for k, v in node.items()}

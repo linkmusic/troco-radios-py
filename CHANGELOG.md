@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.147 — 100% das mensagens traduzidas
+
+- Todas as 230 mensagens conhecidas da API (erros, pop-ups e
+  modelos com variáveis) traduzidas nos 20 idiomas do AzuraCast
+  oficial, sem cair no inglês.
+- Traduções em `app/translations/<locale>.json`, carregadas sob
+  demanda para não pesar na RAM.
+
 ## 2.0.146 — mensagens da API no idioma do usuário
 
 - Erros e pop-ups da API agora saem no idioma escolhido:
