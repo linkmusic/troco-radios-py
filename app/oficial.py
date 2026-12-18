@@ -64,18 +64,20 @@ def _login_html(error: str | None = None, locale: str = "pt_BR") -> str:
     text = text.replace(
         "Painel da rádio — Troço Rádios.",
         translate(locale, "panel_description") + " — Troço Rádios.")
-    # Seletor de idioma do login (PT | EN | ES): grava cookie e recarrega.
-    _links = " | ".join(
-        f'<a href="/login?lang={code}"'
-        + (' style="color:#ff6b00;font-weight:bold"' if code == locale
-           else ' style="color:#a3a3a3"')
-        + f'>{label}</a>'
-        for code, label in (("pt_BR", "Português"), ("en_US", "English"),
-                            ("es_ES", "Español")))
+    # Seletor de idioma do login: todos os idiomas do oficial.
+    _options = "".join(
+        f'<option value="{code}"'
+        + (" selected" if code == locale else "")
+        + f'>{label}</option>'
+        for code, label in SUPPORTED_LOCALES.items())
     text = text.replace(
         '<div id="app"></div>',
-        '<nav style="position:fixed;top:1rem;right:1rem;z-index:9999;'
-        'font-size:.9rem">' + _links + '</nav><div id="app"></div>', 1)
+        '<nav style="position:fixed;top:1rem;right:1rem;z-index:9999">'
+        '<select aria-label="Language" '
+        'onchange="location.href=\'/login?lang=\'+this.value" '
+        'style="background:#111;color:#f5f5f5;border:1px solid #333;'
+        'border-radius:.375rem;padding:.25rem .5rem">'
+        + _options + '</select></nav><div id="app"></div>', 1)
     # Login é a porta da marca: SEMPRE preto + laranja (identidade
     # Troço), independente do public_theme. O public_theme (light/
     # dark/browser) vale só nas páginas públicas da estação; aplicar
@@ -389,7 +391,7 @@ def _dashboard_html(user, request=None) -> str:
 <link rel="stylesheet" href="/static/vite_dist/assets/Layout-Dx0ql2RE.css">
 {_internal_style}
 <!-- Crossfade, AutoCue, ReplayGain e pós-processamento fora do painel (CPU); desligados no motor. -->
-<script src="/static/hide-fields.js?v=2.0.144"></script>
+<script src="/static/hide-fields.js?v=2.0.145"></script>
 </head>
 <body class="page-full">
 <div id="app"></div>

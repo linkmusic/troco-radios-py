@@ -28,7 +28,11 @@ It runs comfortably on a **1 CPU / 300 MB RAM VPS** for one station
 
 ## Languages
 
-The interface is available in **Portuguese, English and Spanish**.
+The interface is available in **all 20 languages of the official
+AzuraCast** (Brazilian and European Portuguese, English, Spanish,
+German, French, Italian, Dutch, Polish, Czech, Greek, Hungarian,
+Norwegian, Swedish, Turkish, Russian, Ukrainian, Japanese, Korean
+and Simplified Chinese).
 The language is detected from the browser, can be switched on the
 login screen and in each user's profile preferences, and public
 pages follow the visitor's language. Set `TROCO_LOCALE=en_US` or

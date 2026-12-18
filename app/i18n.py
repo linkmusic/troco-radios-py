@@ -1,4 +1,4 @@
-"""Idiomas da interface: português (padrão), inglês e espanhol.
+"""Idiomas da interface: todos os do AzuraCast oficial (20).
 
 O frontend Vue (baseado no AzuraCast oficial) já traz as traduções
 en_US/es_ES/pt_BR no bundle; este módulo só decide QUAL locale vai
@@ -17,27 +17,52 @@ from __future__ import annotations
 
 import os
 
+# Todos os idiomas do AzuraCast oficial presentes no bundle Vue,
+# mais o en_US (idioma-fonte das strings, sem arquivo de tradução).
 SUPPORTED_LOCALES = {
     "pt_BR": "Português (Brasil)",
+    "pt_PT": "Português (Portugal)",
     "en_US": "English",
     "es_ES": "Español",
+    "de_DE": "Deutsch",
+    "fr_FR": "Français",
+    "it_IT": "Italiano",
+    "nl_NL": "Nederlands",
+    "pl_PL": "Polski",
+    "cs_CZ": "Čeština",
+    "el_GR": "Ελληνικά",
+    "hu_HU": "Magyar",
+    "nb_NO": "Norsk bokmål",
+    "sv_SE": "Svenska",
+    "tr_TR": "Türkçe",
+    "ru_RU": "Русский",
+    "uk_UA": "Українська",
+    "ja_JP": "日本語",
+    "ko_KR": "한국어",
+    "zh_CN": "中文（简体）",
 }
 
 _LOCALE_PARTS = {
-    "pt_BR": ("pt", "pt-BR"),
-    "en_US": ("en", "en-US"),
-    "es_ES": ("es", "es-ES"),
+    code: (code.split("_")[0], code.replace("_", "-"))
+    for code in SUPPORTED_LOCALES
 }
 
-_ALIASES = {
-    "pt": "pt_BR", "pt-br": "pt_BR", "pt_br": "pt_BR",
-    "en": "en_US", "en-us": "en_US", "en_us": "en_US",
-    "es": "es_ES", "es-es": "es_ES", "es_es": "es_ES",
-}
+# Atalhos: "en" -> en_US, "pt" -> pt_BR, "de" -> de_DE etc.
+_ALIASES = {}
+for _code in SUPPORTED_LOCALES:
+    _ALIASES[_code.lower().replace("_", "-")] = _code
+    _ALIASES.setdefault(_code.split("_")[0], _code)
+_ALIASES["pt"] = "pt_BR"
+_ALIASES["en"] = "en_US"
+_ALIASES["es"] = "es_ES"
+_ALIASES["no"] = "nb_NO"
+_ALIASES["zh"] = "zh_CN"
 
 COOKIE_NAME = "troco_locale"
 
 # Textos do servidor fora do Vue (login, títulos, erros do login).
+# PT/EN/ES traduzidos; os demais idiomas usam o inglês aqui
+# (a interface Vue em si vem traduzida do bundle oficial).
 MESSAGES = {
     "pt_BR": {
         "panel_description": "Painel da rádio",
@@ -164,4 +189,7 @@ def html_lang(locale: str) -> str:
 
 def translate(locale: str, key: str) -> str:
     locale = normalize_locale(locale) or default_locale()
-    return MESSAGES.get(locale, {}).get(key) or MESSAGES["pt_BR"][key]
+    if locale.startswith("pt"):
+        locale = "pt_BR"
+    return (MESSAGES.get(locale, {}).get(key)
+            or MESSAGES["en_US"][key])

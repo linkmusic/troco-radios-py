@@ -43,7 +43,11 @@ pequena.
 
 ## Idiomas
 
-Interface em **português, inglês e espanhol**. O idioma é detectado
+Interface nos **20 idiomas do AzuraCast oficial** (português do
+Brasil e de Portugal, inglês, espanhol, alemão, francês, italiano,
+neerlandês, polonês, tcheco, grego, húngaro, norueguês, sueco,
+turco, russo, ucraniano, japonês, coreano e chinês simplificado).
+O idioma é detectado
 pelo navegador, pode ser trocado no seletor da tela de login e na
 preferência de cada usuário no painel (Perfil), e as páginas
 públicas seguem o idioma do visitante. Para forçar o idioma padrão

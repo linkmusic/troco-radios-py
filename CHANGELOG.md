@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.145 — todos os idiomas do AzuraCast oficial
+
+- Interface nos **20 idiomas** do AzuraCast oficial: português
+  (Brasil e Portugal), inglês, espanhol, alemão, francês, italiano,
+  neerlandês, polonês, tcheco, grego, húngaro, norueguês, sueco,
+  turco, russo, ucraniano, japonês, coreano e chinês simplificado.
+- Seletor de idioma no login com todos eles; preferência por
+  usuário no painel e páginas públicas no idioma do visitante.
+
 ## 2.0.144 — inglês e espanhol
 
 - Interface em **português, inglês e espanhol**: seletor de idioma

@@ -15,6 +15,7 @@ import os
 import shutil
 import time
 from datetime import datetime, timezone
+from i18n import SUPPORTED_LOCALES
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
@@ -317,8 +318,7 @@ def oficial_vue_users(user: dict = Depends(require_admin)):
     return {"roles": roles,
             "timezones": {name: name for name in
                           sorted(zoneinfo.available_timezones())},
-            "locales": {"pt_BR": "Português (Brasil)",
-                        "en_US": "English", "es_ES": "Español"}}
+            "locales": dict(SUPPORTED_LOCALES)}
 
 
 @router.get("/api/admin/users")
