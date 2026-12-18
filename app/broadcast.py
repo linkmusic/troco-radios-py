@@ -251,7 +251,7 @@ class Broadcaster:
         elif fmt == "opus":
             out_args = ["-threads", "1", "-filter_threads", "1", "-f", "opus", "-b:a", f"{br}k"]
         else:
-            out_args = ["-threads", "1", "-filter_threads", "1", "-compression_level", "7", "-f", "mp3", "-b:a", f"{br}k"]
+            out_args = ["-threads", "1", "-filter_threads", "1", "-compression_level", "2", "-f", "mp3", "-b:a", f"{br}k"]
         # Pós-processamento da estação (Master_me/
         # normalização) dentro do próprio encoder único: sem processo
         # novo e sem re-encode; desligado = comando idêntico ao de antes.
@@ -573,7 +573,7 @@ class MountTranscoder:
                  "-i", "pipe:0", "-vn", "-flush_packets", "1",
                  "-threads", "1", "-filter_threads", "1",
                  *(["-aac_coder", "twoloop"] if self.format == "aac"
-                   else ["-compression_level", "7"] if self.format == "mp3"
+                   else ["-compression_level", "2"] if self.format == "mp3"
                    else []),
                  "-b:a", f"{self.bitrate}k", "-f", _MUXER[self.format], "-"],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE))

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.159 — MP3 também em qualidade
+
+- MP3 com `compression_level 2` (antes 7, modo rápido) em todos
+  os mounts, igual ao AAC da 2.0.158: qualidade em qualquer ponto
+  de montagem, padrão ou secundário.
+
 ## 2.0.158 — AAC com qualidade de verdade
 
 - Codificador AAC no modo `twoloop` (antes `fast`, o mais fraco):
