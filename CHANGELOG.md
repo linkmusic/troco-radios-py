@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.162 — rede de verdade + atualização automática
+
+- Interfaces de Rede mostram a velocidade real (bytes/s entre
+  chamadas), não o total acumulado.
+- Opção "Atualização automática" na aba Atualizar: uma vez por
+  dia, havendo versão nova, atualiza e reinicia sozinho.
+
 ## 2.0.161 — aba Atualizar funcional
 
 - "Verificar atualizações" enxerga as pre-releases (beta) e

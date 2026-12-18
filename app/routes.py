@@ -6953,6 +6953,10 @@ def admin_debug(user: dict = Depends(require_admin)):
 
 @router.get("/api/admin/updates")
 def admin_updates(user: dict = Depends(require_admin)):
+    return _admin_updates_info()
+
+
+def _admin_updates_info():
     """Verifica se há atualização no GitHub (linkmusic/troco-radios-py)."""
     latest = None
     error = ""

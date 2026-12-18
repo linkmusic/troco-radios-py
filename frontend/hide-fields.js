@@ -443,3 +443,39 @@
 })();
 // Toast/pop-up de sucesso cortado no topo: desce e garante espaço.
 (function(){var s=document.createElement('style');s.textContent='.toast-container,.toasts{top:70px!important;z-index:9999!important}.toast{margin-top:8px!important}';document.head.appendChild(s);})();
+
+// Opção de atualização automática na aba Atualizar.
+(function () {
+  function inject() {
+    if (!/\/admin\/updates/.test(location.pathname)) return;
+    if (document.getElementById('troco-auto-update')) return;
+    var anchor = document.querySelector('.row-of-cards');
+    if (!anchor) return;
+    var box = document.createElement('div');
+    box.id = 'troco-auto-update';
+    box.className = 'card mt-3';
+    box.innerHTML = '<div class="card-body">' +
+      '<div class="form-check form-switch">' +
+      '<input class="form-check-input" type="checkbox" id="troco-auto-update-check">' +
+      '<label class="form-check-label" for="troco-auto-update-check">' +
+      'Atualização automática</label></div>' +
+      '<p class="card-text text-muted mb-0">Uma vez por dia, se houver ' +
+      'versão nova, o painel atualiza sozinho e reinicia.</p></div>';
+    anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    var check = box.querySelector('#troco-auto-update-check');
+    fetch('/api/admin/settings/general', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (s) { check.checked = !!(s && s.auto_update); })
+      .catch(function () {});
+    check.addEventListener('change', function () {
+      fetch('/api/admin/settings', {
+        method: 'PUT', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ auto_update: check.checked })
+      }).catch(function () {});
+    });
+  }
+  new MutationObserver(inject).observe(document.documentElement,
+    { childList: true, subtree: true });
+  inject();
+})();

@@ -70,6 +70,7 @@ SETTINGS_DEFAULTS = {
     "enable_liquidsoap_editing": "1",
     "filter_local_user_urls": "1",
     "check_for_updates": "1",
+    "auto_update": "0",
     "acme_email": "",
     "acme_domains": "",
     "mail_enabled": "0",
@@ -100,7 +101,7 @@ SETTINGS_DEFAULTS = {
 _SETTINGS_BOOL_KEYS = {
     "prefer_browser_url", "use_radio_proxy", "enable_static_nowplaying",
     "sync_disabled", "always_use_ssl", "enable_liquidsoap_editing",
-    "filter_local_user_urls", "check_for_updates",
+    "filter_local_user_urls", "check_for_updates", "auto_update",
     "mail_enabled", "mail_smtp_secure", "use_external_album_art_in_apis",
     "use_external_album_art_when_processing_media", "backup_enabled",
     "backup_exclude_media",
@@ -1489,6 +1490,9 @@ def _mem_stats():
                        max(0, mem["SwapTotal"] - mem["SwapFree"]), 0))
 
 
+_NET_PREV = {}
+
+
 @router.get("/api/admin/server/stats")
 def oficial_server_stats(user: dict = Depends(require_admin)):
     memory, swap = _mem_stats()
@@ -1502,6 +1506,11 @@ def oficial_server_stats(user: dict = Depends(require_admin)):
                   "used_bytes": str(disk.used),
                   "used_readable": _readable(disk.used)}
     network = []
+    import time as _time
+    now = _time.time()
+    prev = _NET_PREV.get("counters", {})
+    prev_t = _NET_PREV.get("t", 0)
+    counters = {}
     try:
         with open("/proc/net/dev") as f:
             for line in f:
@@ -1514,10 +1523,17 @@ def oficial_server_stats(user: dict = Depends(require_admin)):
                 vals = rest.split()
                 if len(vals) < 16:
                     continue
+                counters[name] = (int(vals[0]), int(vals[8]))
                 def _section(rx: bool):
-                    b = vals[0] if rx else vals[8]
-                    return {"speed_bytes": b,
-                            "speed_readable": _readable(int(b)),
+                    b = int(vals[0] if rx else vals[8])
+                    # Velocidade de verdade: bytes/s desde a chamada
+                    # anterior (antes mostrava o total acumulado).
+                    speed = 0
+                    if name in prev and now > prev_t:
+                        old = prev[name][0 if rx else 1]
+                        speed = max(0, int((b - old) / (now - prev_t)))
+                    return {"speed_bytes": str(speed),
+                            "speed_readable": _readable(speed) + "/s",
                             "packets": vals[1] if rx else vals[9],
                             "errs": vals[2] if rx else vals[10],
                             "drop": vals[3] if rx else vals[11],
@@ -1530,6 +1546,9 @@ def oficial_server_stats(user: dict = Depends(require_admin)):
                                 "transmitted": _section(False)})
     except Exception:
         pass
+    if counters:
+        _NET_PREV["counters"] = counters
+        _NET_PREV["t"] = now
     return {"cpu": _cpu_stats(), "memory": memory, "swap": swap,
             "disk": disk_shape, "network": network}
 

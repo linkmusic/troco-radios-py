@@ -376,6 +376,30 @@ def docs_page(request: Request, path: str):
     return _docs_file(request)
 
 
+def _auto_update_watch():
+    """Atualização automática (opção na aba Atualizar): uma vez por
+    dia, se estiver ligada e houver versão nova, atualiza sozinho."""
+    import threading, time
+
+    def _loop():
+        time.sleep(300)
+        while True:
+            try:
+                from database import get_settings
+                if str(get_settings().get("auto_update") or "0") in (
+                        "1", "true", "True"):
+                    import routes as _routes
+                    info = _routes._admin_updates_info()
+                    if info and info.get("needs_release_update"):
+                        _routes._do_web_update()
+            except Exception:
+                pass
+            time.sleep(86400)
+
+    threading.Thread(target=_loop, daemon=True).start()
+
+
+_auto_update_watch()
 app.include_router(oficial.router)
 app.include_router(oficial_api.router)
 app.include_router(oficial_admin.router)
