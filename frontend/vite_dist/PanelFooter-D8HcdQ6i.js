@@ -1,0 +1,1 @@
+import{Pn as e,Q as t,cn as n,dn as r,fr as i,gn as a,mn as o}from"./layout-im8P6c3j.js";var s={id:`footer`},c=[`innerHTML`],l=[`innerHTML`],u=a({__name:`PanelFooter`,setup(a){let{version:u,platform:d}=t();return(t,a)=>(e(),r(`footer`,s,[a[0]||=o(` Troço Rádios • `,-1),n(`span`,{innerHTML:i(u)},null,8,c),a[1]||=o(` • `,-1),n(`span`,{innerHTML:i(d)},null,8,l)]))}});export{u as t};
