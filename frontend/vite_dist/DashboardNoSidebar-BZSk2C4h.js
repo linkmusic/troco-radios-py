@@ -1,0 +1,1 @@
+import{Ln as e,Pn as t,cn as n,dn as r,gn as i,hn as a}from"./layout-im8P6c3j.js";import{t as o}from"./PanelFooter-D8HcdQ6i.js";var s={id:`page-wrapper`},c={id:`main`},l={class:`container`,id:`content`},u=i({__name:`DashboardNoSidebar`,setup(i){return(i,u)=>(t(),r(`div`,s,[n(`main`,c,[n(`div`,l,[e(i.$slots,`default`)])]),a(o)]))}});export{u as t};
