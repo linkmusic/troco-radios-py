@@ -476,9 +476,11 @@ class Broadcaster:
             # do painel. O navegador precisa encher o buffer dele
             # antes de tocar; ~8 s é o mesmo "burst" que o Icecast do
             # AzuraCast real manda ao conectar, sem atraso exagerado.
-            burst_chunks = max(4, int(8 * (self.bitrate or 128) * 1000
-                                      / 8 / 8192))
-            tail = b"".join(c for _, c in list(self.chunks)[-burst_chunks:])
+            # Rajada por BYTES (8 s de áudio), não por nº de pedaços:
+            # pedaço varia de tamanho e em AAC 64 a rajada vinha curta
+            # demais — o player demorava ~4 s para sair som.
+            burst_bytes = int(8 * (self.bitrate or 128) * 1000 / 8)
+            tail = b"".join(c for _, c in list(self.chunks))[-burst_bytes:]
             start = 0
             if self.format in ("ogg", "opus"):
                 idx = tail.find(b"OggS")
@@ -638,8 +640,8 @@ class MountTranscoder:
         q: "queue.Queue[bytes]" = queue.Queue(maxsize=240)
         with self._lock:
             self.subscribers.add(q)
-            burst = max(4, int(8 * (self.bitrate or 128) * 1000 / 8 / 8192))
-            tail = b"".join(list(self.chunks)[-burst:])
+            burst_bytes = int(8 * (self.bitrate or 128) * 1000 / 8)
+            tail = b"".join(list(self.chunks))[-burst_bytes:]
             start = 0
             if self.format in ("ogg", "opus"):
                 idx = tail.find(b"OggS")

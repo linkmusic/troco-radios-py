@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.157 — player começa mais rápido
+
+- Rajada inicial do stream calculada por bytes (8 s de áudio de
+  verdade), não por número de pedaços: em AAC 64 kbps ela vinha
+  curta e o player demorava ~4 s para sair som.
+
 ## 2.0.156 — sem Web Hooks
 
 - Web Hooks removidos do painel e da lógica (aba, endpoints CRUD/
