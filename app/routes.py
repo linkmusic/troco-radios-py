@@ -2956,6 +2956,7 @@ async def _mount_audio_async(request, station, mount, broadcaster,
              "-probesize", "32768", "-analyzeduration", "0",
              "-fflags", "nobuffer", *in_args, "-i", "pipe:0", "-vn",
              "-flush_packets", "1",
+             *(["-aac_coder", "twoloop"] if fmt == "aac" else []),
              "-b:a", f"{bitrate}k", "-f", _MUXER_FOR_FORMAT[fmt], "-"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         out_q = queue.Queue(maxsize=240)

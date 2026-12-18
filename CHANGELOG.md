@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.158 — AAC com qualidade de verdade
+
+- Codificador AAC no modo `twoloop` (antes `fast`, o mais fraco):
+  mesmo bitrate, som muito melhor — AAC 64 kbps comparável ao do
+  AzuraCast oficial.
+
 ## 2.0.157 — player começa mais rápido
 
 - Rajada inicial do stream calculada por bytes (8 s de áudio de

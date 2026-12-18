@@ -245,7 +245,7 @@ class Broadcaster:
         fmt = (self.format or "mp3").lower()
         br = int(self.bitrate or 128)
         if fmt == "aac":
-            out_args = ["-threads", "1", "-filter_threads", "1", "-aac_coder", "fast", "-f", "adts", "-b:a", f"{br}k"]
+            out_args = ["-threads", "1", "-filter_threads", "1", "-aac_coder", "twoloop", "-f", "adts", "-b:a", f"{br}k"]
         elif fmt == "ogg":
             out_args = ["-threads", "1", "-filter_threads", "1", "-f", "ogg", "-b:a", f"{br}k"]
         elif fmt == "opus":
@@ -572,7 +572,7 @@ class MountTranscoder:
                  "-f", _DEMUXER.get(self.broadcaster.format, "mp3"),
                  "-i", "pipe:0", "-vn", "-flush_packets", "1",
                  "-threads", "1", "-filter_threads", "1",
-                 *(["-aac_coder", "fast"] if self.format == "aac"
+                 *(["-aac_coder", "twoloop"] if self.format == "aac"
                    else ["-compression_level", "7"] if self.format == "mp3"
                    else []),
                  "-b:a", f"{self.bitrate}k", "-f", _MUXER[self.format], "-"],
