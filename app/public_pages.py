@@ -46,6 +46,7 @@ from fastapi.responses import (FileResponse, HTMLResponse,
 
 from database import (client_ip_from_request, get_conn, get_settings,
                       resolve_base_url, setting_bool)
+from i18n import html_lang, locale_globals, resolve_locale, translate
 
 router = APIRouter()
 
@@ -183,9 +184,9 @@ def _widget_defaults() -> dict:
     }
 
 
-def _globals(component_props: dict) -> dict:
+def _globals(component_props: dict, locale: str = "pt_BR") -> dict:
     return {
-        "locale": "pt_BR", "localeShort": "pt", "localeWithDashes": "pt-BR",
+        **locale_globals(locale),
         "timeConfig": None, "apiCsrf": None,
         "dashboardProps": None, "user": None, "notifications": [],
         "componentProps": component_props,
@@ -193,9 +194,10 @@ def _globals(component_props: dict) -> dict:
 
 
 def _shell(entry: tuple[str, list[str]], component_props: dict, title: str,
-           station: dict | None = None, solid_bg: bool = False) -> str:
+           station: dict | None = None, solid_bg: bool = False,
+           locale: str = "pt_BR") -> str:
     entry_js, entry_css = entry
-    data = json.dumps(_globals(component_props),
+    data = json.dumps(_globals(component_props, locale),
                       ensure_ascii=False).replace("</", "<\\/")
     # Páginas de lista (Histórico, Podcasts, Sob demanda, Programação,
     # Pedidos) são embutidas como widget em sites de terceiros: com a
@@ -272,7 +274,7 @@ def _shell(entry: tuple[str, list[str]], component_props: dict, title: str,
             "new MutationObserver(kill).observe(document.body,"
             "{childList:true,subtree:true});kill();})();</script>\n")
     return f"""<!DOCTYPE html>
-<html lang="pt-BR" data-bs-theme="{theme}">
+<html lang="{html_lang(locale)}" data-bs-theme="{theme}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -486,21 +488,24 @@ def public_full(short: str, request: Request):
             "showAlbumArt": not setting_bool(get_settings(), "hide_album_art", False), "customFields": [],
         },
     }
-    return _page_html(_shell(_entry("full"), props, st["name"], st))
+    return _page_html(_shell(_entry("full"), props, st["name"], st,
+                             locale=resolve_locale(request)))
 
 
 @router.get("/public/{short}/history")
-def public_history(short: str):
+def public_history(short: str, request: Request = None):
     st = _station_by_short(short)
     _check_public_pages(st)
     props = {"nowPlayingProps": _np_props(short), "showAlbumArt": not setting_bool(get_settings(), "hide_album_art", False)}
+    locale = resolve_locale(request)
     return _page_html(_shell(
-        _entry("history"), props, f"Histórico — {st['name']}", st,
-        solid_bg=True))
+        _entry("history"), props,
+        f"{translate(locale, 'history')} — {st['name']}", st,
+        solid_bg=True, locale=locale))
 
 
 @router.get("/public/{short}/ondemand")
-def public_ondemand(short: str):
+def public_ondemand(short: str, request: Request = None):
     st = _station_by_short(short)
     _check_public_pages(st)
     props = {
@@ -508,18 +513,20 @@ def public_ondemand(short: str):
         "stationName": st["name"], "customFields": [],
         "showDownloadButton": bool(st.get("enable_on_demand_download", 1)),
     }
+    locale = resolve_locale(request)
     return _page_html(_shell(
-        _entry("ondemand"), props, f"Sob demanda — {st['name']}", st,
-        solid_bg=True))
+        _entry("ondemand"), props,
+        f"{translate(locale, 'ondemand')} — {st['name']}", st,
+        solid_bg=True, locale=locale))
 
 
 @router.get("/public/{short}/ondemand/embed")
-def public_ondemand_embed(short: str):
-    return public_ondemand(short)
+def public_ondemand_embed(short: str, request: Request = None):
+    return public_ondemand(short, request)
 
 
 @router.get("/public/{short}/schedule")
-def public_schedule(short: str):
+def public_schedule(short: str, request: Request = None):
     st = _station_by_short(short)
     _check_public_pages(st)
     props = {
@@ -527,14 +534,16 @@ def public_schedule(short: str):
         "stationName": st["name"],
         "stationTimeZone": st["timezone"] or "America/Sao_Paulo",
     }
+    locale = resolve_locale(request)
     return _page_html(_shell(
-        _entry("schedule"), props, f"Programação — {st['name']}", st,
-        solid_bg=True))
+        _entry("schedule"), props,
+        f"{translate(locale, 'schedule')} — {st['name']}", st,
+        solid_bg=True, locale=locale))
 
 
 @router.get("/public/{short}/schedule/embed")
-def public_schedule_embed(short: str):
-    return public_schedule(short)
+def public_schedule_embed(short: str, request: Request = None):
+    return public_schedule(short, request)
 
 
 @router.get("/public/{short}/podcasts")
@@ -556,25 +565,27 @@ def public_podcasts(short: str, request: Request = None):
     }
     return _page_html(_shell(
         _entry("podcasts"), props, f"Podcasts — {st['name']}", st,
-        solid_bg=True))
+        solid_bg=True, locale=resolve_locale(request)))
 
 
 @router.get("/public/{short}/requests")
-def public_requests(short: str):
+def public_requests(short: str, request: Request = None):
     st = _station_by_short(short)
     _check_public_pages(st)
     props = {
         "requestListUri": f"/api/public/{short}/requests-list",
         "showAlbumArt": not setting_bool(get_settings(), "hide_album_art", False), "customFields": [],
     }
+    locale = resolve_locale(request)
     return _page_html(_shell(
-        _entry("requests"), props, f"Pedidos — {st['name']}", st,
-        solid_bg=True))
+        _entry("requests"), props,
+        f"{translate(locale, 'requests')} — {st['name']}", st,
+        solid_bg=True, locale=locale))
 
 
 @router.get("/public/{short}/embed-requests")
-def public_embed_requests(short: str):
-    return public_requests(short)
+def public_embed_requests(short: str, request: Request = None):
+    return public_requests(short, request)
 
 
 @router.get("/public/{short}/embed")
@@ -592,7 +603,8 @@ def public_embed(short: str, request: Request = None):
         "widgetCustomization": _widget_from_request(request),
     }
     return _page_html(_shell(
-        _entry("embed"), props, st["name"], st))
+        _entry("embed"), props, st["name"], st,
+        locale=resolve_locale(request)))
 
 
 @router.get("/embed/{short}")
@@ -719,7 +731,8 @@ def webdj_page(short: str, request: Request):
         "baseUri": f"{ws_base}/ws/webdj/{short}",
     }
     return _page_html(_shell(
-        _entry("webdj"), props, f"WebDJ — {st['name']}", st))
+        _entry("webdj"), props, f"WebDJ — {st['name']}", st,
+        locale=resolve_locale(request)))
 
 
 # ---------- Arquivos de playlist (.pls / .m3u) ----------

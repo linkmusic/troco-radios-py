@@ -25,6 +25,8 @@ from auth import (GLOBAL_PERMISSIONS, STATION_PERMISSIONS,
                   verify_password)
 from database import (analytics_level, client_ip_from_request,
                       get_conn, get_settings, setting_bool)
+from i18n import (COOKIE_NAME as LOCALE_COOKIE, SUPPORTED_LOCALES,
+                  html_lang, locale_globals, resolve_locale, translate)
 
 BASE = Path(__file__).resolve().parent.parent
 LOGIN_FILE = BASE / "frontend" / "oficial" / "index.html"
@@ -50,8 +52,30 @@ def _permissions(user):
     return user_permissions(user)
 
 
-def _login_html(error: str | None = None) -> str:
+def _login_html(error: str | None = None, locale: str = "pt_BR") -> str:
     text = LOGIN_FILE.read_text(encoding="utf-8")
+    _g = locale_globals(locale)
+    text = text.replace('lang="pt-BR"', f'lang="{html_lang(locale)}"', 1)
+    text = text.replace("locale: 'pt_BR'", f"locale: '{_g['locale']}'")
+    text = text.replace("localeShort: 'pt'",
+                        f"localeShort: '{_g['localeShort']}'")
+    text = text.replace("localeWithDashes: 'pt-BR'",
+                        f"localeWithDashes: '{_g['localeWithDashes']}'")
+    text = text.replace(
+        "Painel da rádio — Troço Rádios.",
+        translate(locale, "panel_description") + " — Troço Rádios.")
+    # Seletor de idioma do login (PT | EN | ES): grava cookie e recarrega.
+    _links = " | ".join(
+        f'<a href="/login?lang={code}"'
+        + (' style="color:#ff6b00;font-weight:bold"' if code == locale
+           else ' style="color:#a3a3a3"')
+        + f'>{label}</a>'
+        for code, label in (("pt_BR", "Português"), ("en_US", "English"),
+                            ("es_ES", "Español")))
+    text = text.replace(
+        '<div id="app"></div>',
+        '<nav style="position:fixed;top:1rem;right:1rem;z-index:9999;'
+        'font-size:.9rem">' + _links + '</nav><div id="app"></div>', 1)
     # Login é a porta da marca: SEMPRE preto + laranja (identidade
     # Troço), independente do public_theme. O public_theme (light/
     # dark/browser) vale só nas páginas públicas da estação; aplicar
@@ -140,7 +164,7 @@ def _login_html(error: str | None = None) -> str:
             'translateX(-50%);z-index:9999;max-width:480px;width:calc(100% - 2rem)">'
             f"{_html.escape(error)}"
             '<button type="button" class="btn-close" data-bs-dismiss="alert"'
-            ' aria-label="Fechar"></button></div>'
+            ' aria-label="' + translate(locale, "close") + '"></button></div>'
         )
         text = text.replace('<div id="app"></div>', alert + '<div id="app"></div>')
     return text
@@ -197,6 +221,7 @@ def _set_session_cookie(resp, request: Request, token: str,
 
 @router.get("/login")
 def login_page(request: Request):
+    locale = resolve_locale(request)
     # Link mágico do admin: /login?token=... entra direto, sem senha.
     token = request.query_params.get("token") or ""
     if token:
@@ -222,9 +247,8 @@ def login_page(request: Request):
                 # Link mágico NÃO ignora o 2FA: quem ligou o segundo
                 # fator entra com senha + código (o link é consumido).
                 return HTMLResponse(
-                    _login_html("Esta conta usa autenticação em dois "
-                                "fatores. Entre com e-mail, senha e o "
-                                "código do aplicativo autenticador."),
+                    _login_html(translate(locale, "login_2fa_required"),
+                                locale),
                     status_code=401)
             api_token = get_or_create_api_token(user_id, "login-token")
             resp = RedirectResponse(url="/dashboard", status_code=303)
@@ -232,19 +256,23 @@ def login_page(request: Request):
             return resp
         conn.close()
         return HTMLResponse(
-            _login_html("Link de login inválido ou expirado."),
+            _login_html(translate(locale, "login_link_invalid"), locale),
             status_code=401)
-    return HTMLResponse(_login_html())
+    resp = HTMLResponse(_login_html(locale=locale))
+    if request.query_params.get("lang"):
+        resp.set_cookie(LOCALE_COOKIE, locale, max_age=365 * 86400,
+                        path="/", samesite="lax")
+    return resp
 
 
 @router.post("/login")
 def login_submit(request: Request, username: str = Form(),
                  password: str = Form(), remember: str = Form(default="")):
+    locale = resolve_locale(request)
     key = (_client_ip(request), username.strip().lower())
     if _login_blocked(key):
         return HTMLResponse(
-            _login_html("Muitas tentativas de login. Aguarde alguns "
-                        "minutos e tente novamente."),
+            _login_html(translate(locale, "login_blocked"), locale),
             status_code=429)
     conn = get_conn()
     row = conn.execute(
@@ -256,7 +284,7 @@ def login_submit(request: Request, username: str = Form(),
     if not row or not verify_password(password, row["password_hash"]):
         _login_failed(key)
         return HTMLResponse(
-            _login_html("E-mail ou senha inválidos. Tente novamente."),
+            _login_html(translate(locale, "login_invalid"), locale),
             status_code=401)
     with _LOGIN_LOCK:
         _LOGIN_FAILURES.pop(key, None)
@@ -264,8 +292,7 @@ def login_submit(request: Request, username: str = Form(),
         # O form oficial não tem etapa de 2FA; quem usa 2FA entra pelo
         # painel antigo (/api/login + código) por enquanto.
         return HTMLResponse(
-            _login_html("Esta conta usa autenticação em dois fatores. "
-                        "Entre pelo painel antigo para digitar o código."),
+            _login_html(translate(locale, "login_2fa_required"), locale),
             status_code=401)
     token = get_or_create_api_token(row["id"], "oficial")
     resp = RedirectResponse(url="/dashboard", status_code=303)
@@ -288,7 +315,7 @@ def logout_page(request: Request):
     return resp
 
 
-def _dashboard_html(user) -> str:
+def _dashboard_html(user, request=None) -> str:
     from version import get_version
     # Nome/analytics/capa do Admin valem no painel (antes fixos:
     # trocar o nome da instância ou desligar analytics não mudava
@@ -299,10 +326,10 @@ def _dashboard_html(user) -> str:
     # valem no painel (antes salvavam e a tela ficava fixa em pt_BR).
     _prefs = {k.rsplit(":", 1)[-1]: v for k, v in _settings.items()
               if k.startswith(f"user:{user['id']}:")}
-    _locales = {"pt_BR": ("pt", "pt-BR"), "en_US": ("en", "en-US"),
-                "es_ES": ("es", "es-ES")}
-    _locale = _prefs.get("locale") if _prefs.get("locale") in _locales \
-        else "pt_BR"
+    _locale = resolve_locale(request, _prefs.get("locale"))
+    _locales = {code: (locale_globals(code)["localeShort"],
+                       locale_globals(code)["localeWithDashes"])
+                for code in SUPPORTED_LOCALES}
     _time_config = {}
     if _prefs.get("timezone"):
         _time_config["timeZone"] = _prefs["timezone"]
@@ -334,9 +361,7 @@ def _dashboard_html(user) -> str:
             "showCharts": True,
             "showAlbumArt": not setting_bool(
                 _settings, "hide_album_art", False),
-            "supportedLocales": {"pt_BR": "Português (Brasil)",
-                                 "en_US": "English",
-                                 "es_ES": "Español"},
+            "supportedLocales": dict(SUPPORTED_LOCALES),
             # "all" (padrão do oficial): o painel coleta ouvintes e
             # histórico; "none" escondia as abas Clientes/Navegadores/
             # Países dos relatórios da estação no Vue.
@@ -350,13 +375,13 @@ def _dashboard_html(user) -> str:
     }
     data = json.dumps(globals_, ensure_ascii=False).replace("</", "<\\/")
     return f"""<!DOCTYPE html>
-<html lang="pt-BR" data-bs-theme="dark">
+<html lang="{html_lang(_locale)}" data-bs-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ff6b00">
 <meta property="og:title" content="{_html.escape(_site_name, quote=True)}">
-<meta property="og:description" content="Painel da rádio — {_html.escape(_site_name, quote=True)}.">
+<meta property="og:description" content="{translate(_locale, 'panel_description')} — {_html.escape(_site_name, quote=True)}.">
 <meta property="og:image" content="/static/img/favicon-troco-radios.png">
 <meta name="twitter:card" content="summary">
 <title>{_html.escape(_site_name)}</title>
@@ -364,7 +389,7 @@ def _dashboard_html(user) -> str:
 <link rel="stylesheet" href="/static/vite_dist/assets/Layout-Dx0ql2RE.css">
 {_internal_style}
 <!-- Crossfade, AutoCue, ReplayGain e pós-processamento fora do painel (CPU); desligados no motor. -->
-<script src="/static/hide-fields.js?v=2.0.142"></script>
+<script src="/static/hide-fields.js?v=2.0.144"></script>
 </head>
 <body class="page-full">
 <div id="app"></div>
@@ -388,7 +413,7 @@ def _dashboard_page(request: Request):
     user = _user_from_request(request)
     if not user:
         return RedirectResponse(url="/login", status_code=303)
-    return HTMLResponse(_dashboard_html(user))
+    return HTMLResponse(_dashboard_html(user, request))
 
 
 @router.get("/dashboard")

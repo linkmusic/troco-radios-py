@@ -26,6 +26,15 @@ It runs comfortably on a **1 CPU / 300 MB RAM VPS** for one station
 (measured at ~174 MB, ~250 MB peak, 15–30% of one core); use
 512 MB–1 GB for several stations or production headroom.
 
+## Languages
+
+The interface is available in **Portuguese, English and Spanish**.
+The language is detected from the browser, can be switched on the
+login screen and in each user's profile preferences, and public
+pages follow the visitor's language. Set `TROCO_LOCALE=en_US` or
+`TROCO_LOCALE=es_ES` in `.env` (or pass it to the installer) to
+choose the instance default.
+
 Default ports: `8000` panel/public pages/streams, `8001` live
 encoder/DJ, `2022` media SFTP. Put the panel behind HTTPS before
 exposing it. The built-in Cloudflare tunnel is **off by default**

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.144 — inglês e espanhol
+
+- Interface em **português, inglês e espanhol**: seletor de idioma
+  no login, preferência por usuário no painel (Perfil) e páginas
+  públicas seguindo o idioma do visitante.
+- Detecção automática pelo navegador (`Accept-Language`), escolha
+  manual com `?lang=en` / `?lang=es` / `?lang=pt` (gravada em
+  cookie) e idioma padrão da instância com `TROCO_LOCALE=en_US`
+  ou `es_ES` no `.env`/instalador.
+- Mensagens de erro do login e títulos das páginas públicas
+  traduzidos nos três idiomas.
+
 ## 2.0.143 — open source beta
 
 - Primeira publicação open source em repositório novo e limpo, sem

@@ -10,6 +10,7 @@ INSTALL_DIR="${TROCO_INSTALL_DIR:-/opt/troco-radios-py}"
 SERVICE_USER="troco-radios"
 PORT_VALUE="${PORT:-8000}"
 ADMIN_EMAIL="${TROCO_ADMIN_EMAIL:-admin@localhost}"
+LOCALE_VALUE="${TROCO_LOCALE:-pt_BR}"
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "Rode como root: sudo bash install.sh" >&2
@@ -64,6 +65,7 @@ PORT=$PORT_VALUE
 TROCO_ADMIN_EMAIL=$ADMIN_EMAIL
 TROCO_ADMIN_PASSWORD=$ADMIN_PASSWORD
 TROCO_SFTP_PORT=2022
+TROCO_LOCALE=$LOCALE_VALUE
 ENABLE_TUNNEL=0
 EOF
   chmod 600 "$INSTALL_DIR/.env"

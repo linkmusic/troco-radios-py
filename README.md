@@ -41,6 +41,15 @@ pequena.
   muitos ouvintes ou folga em produção, 512 MB–1 GB é mais
   confortável. Disco conforme a mídia.
 
+## Idiomas
+
+Interface em **português, inglês e espanhol**. O idioma é detectado
+pelo navegador, pode ser trocado no seletor da tela de login e na
+preferência de cada usuário no painel (Perfil), e as páginas
+públicas seguem o idioma do visitante. Para forçar o idioma padrão
+da instância, defina `TROCO_LOCALE=en_US` ou `TROCO_LOCALE=es_ES`
+no `.env` (ou passe a variável ao instalador).
+
 ## Instalação rápida (Ubuntu/Debian)
 
 ```bash
