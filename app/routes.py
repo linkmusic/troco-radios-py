@@ -2957,7 +2957,10 @@ async def _mount_audio_async(request, station, mount, broadcaster,
              "-fflags", "nobuffer", *in_args, "-i", "pipe:0", "-vn",
              "-flush_packets", "1",
              *(["-aac_coder", "twoloop"] if fmt == "aac"
-               else ["-compression_level", "2"] if fmt == "mp3" else []),
+               else ["-compression_level", "2"] if fmt == "mp3"
+               else ["-c:a", "libvorbis"] if fmt == "ogg"
+               else ["-c:a", "libopus", "-application", "audio",
+                     "-vbr", "on"] if fmt == "opus" else []),
              "-b:a", f"{bitrate}k", "-f", _MUXER_FOR_FORMAT[fmt], "-"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         out_q = queue.Queue(maxsize=240)

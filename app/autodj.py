@@ -3652,10 +3652,10 @@ _REC = {}
 _REC_LOCK = threading.Lock()
 _REC_SWEEPER_STARTED = False
 _REC_FORMATS = {  # formato da tela -> (extensão, args do encoder)
-    "mp3": (".mp3", ["-f", "mp3"]),
+    "mp3": (".mp3", ["-compression_level", "2", "-f", "mp3"]),
     "aac": (".aac", ["-aac_coder", "twoloop", "-f", "adts"]),
     "ogg": (".ogg", ["-c:a", "libvorbis", "-f", "ogg"]),
-    "opus": (".opus", ["-c:a", "libopus", "-f", "opus"]),
+    "opus": (".opus", ["-c:a", "libopus", "-application", "audio", "-vbr", "on", "-f", "opus"]),
 }
 
 

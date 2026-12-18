@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.160 — OGG, Opus e HLS em qualidade
+
+- OGG com libvorbis (antes o vorbis nativo fraco do ffmpeg),
+  Opus com libopus em modo audio/VBR e HLS com AAC twoloop, em
+  qualquer ponto de montagem.
+
 ## 2.0.159 — MP3 também em qualidade
 
 - MP3 com `compression_level 2` (antes 7, modo rápido) em todos

@@ -247,9 +247,10 @@ class Broadcaster:
         if fmt == "aac":
             out_args = ["-threads", "1", "-filter_threads", "1", "-aac_coder", "twoloop", "-f", "adts", "-b:a", f"{br}k"]
         elif fmt == "ogg":
-            out_args = ["-threads", "1", "-filter_threads", "1", "-f", "ogg", "-b:a", f"{br}k"]
+            # libvorbis de verdade (o vorbis nativo do ffmpeg é fraco)
+            out_args = ["-threads", "1", "-filter_threads", "1", "-c:a", "libvorbis", "-f", "ogg", "-b:a", f"{br}k"]
         elif fmt == "opus":
-            out_args = ["-threads", "1", "-filter_threads", "1", "-f", "opus", "-b:a", f"{br}k"]
+            out_args = ["-threads", "1", "-filter_threads", "1", "-c:a", "libopus", "-application", "audio", "-vbr", "on", "-f", "opus", "-b:a", f"{br}k"]
         else:
             out_args = ["-threads", "1", "-filter_threads", "1", "-compression_level", "2", "-f", "mp3", "-b:a", f"{br}k"]
         # Pós-processamento da estação (Master_me/
@@ -406,7 +407,8 @@ class Broadcaster:
         try:
             self._hls_proc = register_process(subprocess.Popen(
                 [ffmpeg, "-v", "error", "-threads", "1", "-i", "pipe:0",
-                 "-c:a", "aac", "-profile:a", hls_profile,
+                 "-c:a", "aac", "-aac_coder", "twoloop",
+                 "-profile:a", hls_profile,
                  "-b:a", f"{hls_bitrate}k",
                  "-f", "hls", "-hls_time", str(seg_dur),
                  "-hls_list_size", str(seg_count),
@@ -574,6 +576,9 @@ class MountTranscoder:
                  "-threads", "1", "-filter_threads", "1",
                  *(["-aac_coder", "twoloop"] if self.format == "aac"
                    else ["-compression_level", "2"] if self.format == "mp3"
+                   else ["-c:a", "libvorbis"] if self.format == "ogg"
+                   else ["-c:a", "libopus", "-application", "audio",
+                         "-vbr", "on"] if self.format == "opus"
                    else []),
                  "-b:a", f"{self.bitrate}k", "-f", _MUXER[self.format], "-"],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE))
