@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troço Rádios — Documentação</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #121212; color: #e8e8e8; line-height: 1.6; }
+  header { background: #f97316; color: #fff; padding: 28px 20px; }
+  header h1 { margin: 0; font-size: 28px; }
+  header p { margin: 6px 0 0; opacity: .92; }
+  nav { background: #1e1e1e; padding: 12px 20px; position: sticky; top: 0; border-bottom: 1px solid #333; }
+  nav a { color: #fb923c; margin-right: 16px; text-decoration: none; font-weight: 600; }
+  nav a:hover { text-decoration: underline; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; }
+  section { margin-bottom: 36px; }
+  h2 { color: #fb923c; border-bottom: 1px solid #333; padding-bottom: 6px; }
+  h3 { color: #fdba74; }
+  code { background: #262626; padding: 2px 6px; border-radius: 4px; font-size: .92em; }
+  .card { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  .card b { color: #fdba74; }
+  a { color: #fb923c; }
+  footer { text-align: center; color: #888; padding: 24px; border-top: 1px solid #333; }
+  @media (max-width: 600px) { header h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Troço Rádios — Documentação</h1>
+  <p>Guia em português do painel da sua rádio: estações, músicas, playlists, ao vivo e páginas públicas.</p>
+</header>
+<nav>
+  <a href="#visao-geral">Visão geral</a>
+  <a href="#estacoes">Estações</a>
+  <a href="#midia">Mídia</a>
+  <a href="#playlists">Playlists</a>
+  <a href="#ao-vivo">Ao vivo</a>
+  <a href="#paginas-publicas">Páginas públicas</a>
+  <a href="#transmissao">Transmissão</a>
+  <a href="#solucao-de-problemas">Solução de problemas</a>
+  <a href="#api">API</a>
+</nav>
+<main>
+<section id="visao-geral">
+  <h2>Visão geral</h2>
+  <p>O <b>Troço Rádios</b> é o painel da sua rádio web. Aqui você envia as músicas, monta as playlists, agenda a programação, entra ao vivo e acompanha os ouvintes — tudo no navegador, sem instalar nada no computador.</p>
+  <p>O painel fica no endereço do servidor (ex.: o link do Daytona). A página pública da rádio, que os ouvintes abrem para ouvir, fica em <code>/public/NOME-DA-RADIO</code>.</p>
+</section>
+
+<section id="estacoes">
+  <h2>Estações</h2>
+  <p>Cada rádio é uma <b>estação</b>. Para criar ou editar, vá em <b>Estações</b> no menu e abra <b>Editar</b> na estação.</p>
+  <ul>
+    <li><b>Nome e URL curta:</b> o nome que aparece no painel e na página pública; a URL curta vira o endereço (<code>/public/minha-radio</code>).</li>
+    <li><b>Fuso horário:</b> escolha o fuso da rádio (ex.: <b>Fortaleza (UTC-3)</b>). As playlists agendadas e a agenda usam esse fuso.</li>
+    <li><b>Descrição e gênero:</b> aparecem na página pública e nos diretórios de rádios.</li>
+    <li><b>Páginas públicas:</b> deixe ligado para os ouvintes verem o player, o histórico e pedirem música.</li>
+    <li><b>Marca:</b> na aba <b>Marca</b> você envia o fundo da página pública e a <b>arte padrão (logo)</b>. Quando uma música não tem capa, aparece essa logo; sem logo, aparece a logo do painel.</li>
+  </ul>
+</section>
+
+<section id="midia">
+  <h2>Mídia (músicas)</h2>
+  <p>Em <b>Mídia</b> você envia os arquivos de áudio (MP3 e outros formatos comuns) e organiza em pastas.</p>
+  <ul>
+    <li><b>Enviar:</b> arraste os arquivos ou clique em enviar. A capa embutida no MP3 vira a capa da música automaticamente.</li>
+    <li><b>Capa:</b> na aba <b>Album Art</b> de cada música dá para enviar ou trocar a capa. Sem capa, vale a logo da aba Marca; sem logo, a logo do painel.</li>
+    <li><b>Pastas:</b> dá para criar pastas e adicionar uma pasta inteira a uma playlist de uma vez.</li>
+    <li><b>Editar:</b> título, artista, álbum e as playlists da música. Renomear o arquivo é no campo <b>Nome do arquivo</b>.</li>
+  </ul>
+</section>
+
+<section id="playlists">
+  <h2>Playlists</h2>
+  <p>Em <b>Listas de reprodução</b> você cria as playlists que o AutoDJ toca.</p>
+  <ul>
+    <li><b>Tipos:</b> <b>Padrão</b> (toca sempre), <b>Agendada</b> (só no horário marcado), <b>Uma vez por hora/dia</b> e <b>Avançada</b>.</li>
+    <li><b>Ordem:</b> <b>Aleatória</b> embaralha; <b>Sequencial</b> toca na ordem da lista. Para não repetir a mesma música em seguida, deixe <b>evitar duplicadas</b> ligado na playlist.</li>
+    <li><b>Agendar:</b> na aba <b>Agendamento</b> da playlist, marque os dias e o horário (no fuso da estação). A agenda da página pública mostra esses horários.</li>
+    <li><b>Adicionar músicas:</b> pela aba <b>Músicas</b> da playlist ou pela <b>Mídia</b> (selecionar e adicionar à playlist).</li>
+  </ul>
+  <div class="card"><b>Dica:</b> se a mesma música tocar duas vezes seguidas, confira se a playlist está em <b>Sequencial</b> com poucas músicas, ou troque para <b>Aleatória</b> com “evitar duplicadas” ligado.</div>
+</section>
+
+<section id="ao-vivo">
+  <h2>Ao vivo (DJs e transmissão)</h2>
+  <p>Para entrar ao vivo, crie um <b>Streamer (DJ)</b> em <b>Streamers</b>, com usuário e senha. Depois conecte de um destes jeitos:</p>
+  <ul>
+    <li><b>WebDJ (no navegador):</b> abra <code>/webdj/NOME-DA-RADIO</code>, digite o usuário e a senha do DJ e libere o microfone. Funciona direto no navegador, sem instalar nada.</li>
+    <li><b>BUTT ou outro encoder:</b> servidor = o endereço do painel, porta <b>8001</b>, ponto de montagem <b>/radio.mp3</b>, usuário = o usuário do DJ e senha = a senha do DJ. Se esquecer a senha, gere uma nova na tabela de streamers.</li>
+  </ul>
+  <p>Quando o ao vivo termina, o AutoDJ volta sozinho. Para derrubar um ao vivo, use <b>Desconectar</b> no painel.</p>
+  <div class="card"><b>Portas:</b> o painel usa a porta <b>8000</b> e o encoder (ao vivo) a porta <b>8001</b>. Se o BUTT ficar “carregando” para sempre, confira se a porta 8001 está liberada no servidor.</div>
+</section>
+
+<section id="paginas-publicas">
+  <h2>Páginas públicas</h2>
+  <p>A página pública é o que o ouvinte vê: player, capa, “tocando agora”, “a seguir”, histórico, agenda e pedidos.</p>
+  <ul>
+    <li><b>Player:</b> <code>/public/NOME-DA-RADIO</code>. Tem também o player embutido (<code>/public/NOME-DA-RADIO/embed</code>) e as listas <code>playlist.pls</code> / <code>playlist.m3u</code>.</li>
+    <li><b>Pedir música:</b> o botão <b>Pedir música</b> só aparece quando os pedidos estão ligados nas configurações da estação.</li>
+    <li><b>Agenda:</b> a grade só mostra programas quando há playlist ou DJ agendado. Sem nada agendado, a grade fica vazia — é normal.</li>
+  </ul>
+</section>
+
+<section id="transmissao">
+  <h2>Transmissão (ouvir)</h2>
+  <p>Quem ouve usa o stream <code>/radio.mp3</code> (MP3) ou o HLS. O link direto do stream é <code>/stream/NOME-DA-RADIO</code>. Na página pública, o player já faz isso sozinho.</p>
+  <p>Em <b>Transmissões</b> no painel você vê os pontos de montagem e quantos ouvintes estão ligados, com cidade e país quando disponíveis.</p>
+</section>
+
+<section id="solucao-de-problemas">
+  <h2>Solução de problemas</h2>
+  <div class="card"><b>Sem som no player:</b> toque no play uma vez (o navegador só libera o som depois de um toque). Se ficar mudo depois de um ao vivo, espere uns segundos — o player recarrega o stream sozinho; se não voltar, pause e dê play de novo.</div>
+  <div class="card"><b>BUTT não conecta (fica carregando):</b> confira o endereço, a porta <b>8001</b>, o usuário e a senha do DJ. Em servidor com proxy na frente (como o Daytona), o encoder pode não passar — nesse caso use o <b>WebDJ</b> no navegador.</div>
+  <div class="card"><b>Capa da música não aparece:</b> a capa vem do arquivo MP3. Envie de novo a música com capa embutida, ou suba a capa na aba <b>Album Art</b> da música. Sem capa, aparece a logo da aba Marca.</div>
+  <div class="card"><b>“A seguir” diferente da fila:</b> a fila mostra as próximas na ordem; a “A seguir” é a próxima a tocar. As duas devem bater — se não baterem, avise o suporte.</div>
+  <div class="card"><b>Página pública com layout errado:</b> recarregue a página (Ctrl+F5 / puxar para atualizar no celular). Se a capa aparecer enorme, você pode ter tocado em “Ampliar o Album Art” sem querer — toque de novo para fechar.</div>
+  <div class="card"><b>Painel fora do ar:</b> o servidor pode ter desligado sozinho (o Daytona desliga após 2 h sem uso). Ligue o servidor de novo e aguarde o painel subir.</div>
+</section>
+
+<section id="api">
+  <h2>API (para desenvolvedores)</h2>
+  <p>A documentação interativa da API (Swagger) fica em <a href="/api/docs">/api/docs</a>. Ela é para quem vai integrar site ou app com a rádio; o uso normal do painel não precisa dela.</p>
+</section>
+</main>
+<footer>Troço Rádios · 1.0.0 · Python</footer>
+</body>
+</html>

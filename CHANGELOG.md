@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.149 — ajuda/documentação de volta
+
+- `app/docs_pt.html` tinha ficado fora do repositório aberto e a
+  aba Ajuda/Documentação (`/docs`) dava erro 500. Arquivo
+  restaurado; ajuda abre em qualquer idioma da interface.
+
 ## 2.0.148 — tela de instalação igual ao oficial
 
 - Primeiro acesso abre `/setup`: a pessoa escolhe e-mail e senha
