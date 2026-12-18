@@ -14,6 +14,16 @@ pequena.
 
 [English summary](README.en.md)
 
+## Capturas de tela
+
+![Estação no ar](docs/screenshots/station.png)
+
+![Painel](docs/screenshots/dashboard.png)
+
+| Login | Player público |
+|---|---|
+| ![Login](docs/screenshots/login.png) | ![Player público](docs/screenshots/public-player.png) |
+
 ## O que tem
 
 - Multi-estação: mídia, playlists (rotação, agendada, uma vez por

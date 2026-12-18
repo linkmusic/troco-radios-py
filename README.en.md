@@ -11,6 +11,16 @@ VPSs.
 > This is **not** the official AzuraCast and is not affiliated with
 > or endorsed by the AzuraCast project.
 
+## Screenshots
+
+![Station on air](docs/screenshots/station.png)
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+| Login | Public player |
+|---|---|
+| ![Login](docs/screenshots/login.png) | ![Public player](docs/screenshots/public-player.png) |
+
 ## Quick install (Ubuntu/Debian)
 
 ```bash
