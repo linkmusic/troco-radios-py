@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.154 — login aceita JSON
+
+- POST /login aceita formulário e JSON; campo faltando volta para
+  a tela de login com aviso (antes mostrava erro cru
+  `{"detail":[{"type":"missing",...}]}`).
+
 ## 2.0.153 — ajuda própria nos 20 idiomas
 
 - Ajuda/Documentação não vai mais para o site oficial: documentação

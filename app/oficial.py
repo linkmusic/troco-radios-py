@@ -378,9 +378,31 @@ def login_page(request: Request):
 
 
 @router.post("/login")
-def login_submit(request: Request, username: str = Form(),
-                 password: str = Form(), remember: str = Form(default="")):
+async def login_submit(request: Request):
+    # Aceita o formulário do painel e também JSON (app/ferramenta que
+    # posta {"username": ..., "password": ...}); campo faltando volta
+    # para a tela de login com aviso, nunca erro cru em JSON.
     locale = resolve_locale(request)
+    username = password = remember = ""
+    try:
+        if "application/json" in request.headers.get("content-type", ""):
+            data = await request.json()
+            if isinstance(data, dict):
+                username = str(data.get("username")
+                               or data.get("email") or "")
+                password = str(data.get("password") or "")
+                remember = str(data.get("remember") or "")
+        else:
+            form = await request.form()
+            username = str(form.get("username") or "")
+            password = str(form.get("password") or "")
+            remember = str(form.get("remember") or "")
+    except Exception:
+        username = password = remember = ""
+    if not username.strip() or not password:
+        return HTMLResponse(
+            _login_html(translate(locale, "login_invalid"), locale),
+            status_code=401)
     key = (_client_ip(request), username.strip().lower())
     if _login_blocked(key):
         return HTMLResponse(
