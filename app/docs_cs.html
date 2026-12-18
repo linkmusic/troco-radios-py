@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troço Rádios Py — Dokumentace</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #121212; color: #e8e8e8; line-height: 1.6; }
+  header { background: #f97316; color: #fff; padding: 28px 20px; }
+  header h1 { margin: 0; font-size: 28px; }
+  header p { margin: 6px 0 0; opacity: .92; }
+  nav { background: #1e1e1e; padding: 12px 20px; position: sticky; top: 0; border-bottom: 1px solid #333; }
+  nav a { color: #fb923c; margin: 0 16px 6px 0; text-decoration: none; font-weight: 600; display: inline-block; }
+  nav a:hover { text-decoration: underline; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; }
+  section { margin-bottom: 36px; scroll-margin-top: 90px; }
+  h2 { color: #fb923c; border-bottom: 1px solid #333; padding-bottom: 6px; }
+  h3 { color: #fdba74; }
+  code { background: #262626; padding: 2px 6px; border-radius: 4px; font-size: .92em; word-break: break-all; }
+  pre { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  th, td { border: 1px solid #333; padding: 8px 10px; text-align: left; }
+  th { background: #1e1e1e; color: #fdba74; }
+  .card { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  .card b { color: #fdba74; }
+  a { color: #fb923c; }
+  footer { text-align: center; color: #888; padding: 24px; border-top: 1px solid #333; }
+  @media (max-width: 600px) { header h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Troço Rádios Py — Dokumentace</h1>
+  <p>Průvodce lehkým panelem webového rádia: instalace, stanice, média, playlisty, živé vysílání, veřejné stránky a řešení problémů.</p>
+</header>
+<nav>
+  <a href="#visao-geral">Přehled</a>
+  <a href="#instalacao">Instalace</a>
+  <a href="#primeiros-passos">Začínáme</a>
+  <a href="#estacoes">Stanice</a>
+  <a href="#midia">Média</a>
+  <a href="#playlists">Playlisty</a>
+  <a href="#ao-vivo">Živé vysílání</a>
+  <a href="#paginas-publicas">Veřejné stránky</a>
+  <a href="#podcasts">Podcasty</a>
+  <a href="#pedidos">Hudební přání</a>
+  <a href="#relatorios">Přehledy</a>
+  <a href="#usuarios">Uživatelé</a>
+  <a href="#backup">Záloha</a>
+  <a href="#atualizacoes">Aktualizace</a>
+  <a href="#solucao-de-problemas">Řešení problémů</a>
+  <a href="#api">API</a>
+</nav>
+<main>
+
+<section id="visao-geral">
+  <h2>Přehled</h2>
+  <p><b>Troço Rádios Py</b> je lehký panel webového rádia postavený na <b>Python + SQLite</b>. Nepoužívá Docker, MariaDB ani Redis: je to jediný program s databází uloženou v souboru, navržený pro běh na malém VPS — <b>1 CPU a 300 MB RAM</b> pohodlně zvládnou jednu stanici. Pro několik stanic nebo větší rezervu je pohodlnějších 512 MB až 1 GB RAM.</p>
+  <p>Z panelu vytváříte stanice, nahráváte hudbu, sestavujete playlisty a harmonogramy, vysíláte živě s DJs, zveřejňujete stránku pro posluchače a sledujete přehledy poslechovosti — vše z prohlížeče.</p>
+  <ul>
+    <li><b>20 jazyků</b> (stejných jako oficiální AzuraCast), se všemi texty přeloženými. Přepínejte ve výběru na přihlašovací obrazovce nebo v nastavení svého profilu.</li>
+    <li><b>AutoDJ</b> s rotací, naplánovanými playlisty a playlisty jednou za hodinu, znělkami a mluveným hlášením času.</li>
+    <li><b>Živé vysílání</b> pomocí enkodéru (BUTT, Mixxx atd.) nebo WebDJ přímo v prohlížeči.</li>
+    <li><b>Veřejné stránky</b> s přehrávačem, historií, hudebními přáními, podcasty, programem a poslechem na vyžádání.</li>
+    <li>Mounty <b>MP3/AAC</b>, <b>HLS</b> a <b>vzdálené relé</b>.</li>
+  </ul>
+  <div class="card"><b>Beta:</b> před nasazením klientských stanic do produkce vše otestujte a udržujte zálohy. Troço Rádios Py je nezávislý open-source projekt (licence AGPL-3.0) — <b>není to oficiální AzuraCast</b> a není s ním nijak spojen. Rozhraní vám bude povědomé, pokud jste oficiální verzi používali, ale motor pod ním je jiný a mnohem lehčí.</div>
+  <h3>Používané porty</h3>
+  <table>
+    <tr><th>Port</th><th>Použití</th></tr>
+    <tr><td><code>8000</code></td><td>Panel, veřejné stránky a HTTP streamy</td></tr>
+    <tr><td><code>8001</code> a vyšší</td><td>Živý enkodér/DJ — jeden port na stanici (první používá 8001, druhá 8002 atd.)</td></tr>
+    <tr><td><code>2022</code></td><td>SFTP pro nahrávání médií</td></tr>
+  </table>
+  <p>Tyto porty musí být otevřené ve firewallu VPS (a v externím firewallu vašeho poskytovatele, pokud nějaký má), aby se panel načítal, DJs se mohli připojit a SFTP fungovalo.</p>
+</section>
+
+<section id="instalacao">
+  <h2>Instalace</h2>
+  <p>Instalace je <b>jediný příkaz</b> na serveru <b>Ubuntu nebo Debian</b>, jako root:</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>Instalátor připraví systém (Python, FFmpeg a vše ostatní potřebné), nainstaluje panel do <code>/opt/troco-radios-py</code>, vytvoří službu <code>troco-radios</code> (která se spouští automaticky při startu serveru) a na konci vypíše adresu pro přístup.</p>
+  <h3>První přístup: obrazovka nastavení</h3>
+  <p>Neexistuje žádný výchozí účet ani heslo. Když adresu panelu otevřete v prohlížeči poprvé, zobrazí se <b>obrazovka nastavení</b> (<code>/setup</code>), stejně jako v oficiálním AzuraCast:</p>
+  <ol>
+    <li>Pokud chcete, vyberte si <b>jazyk</b> ve výběru v rohu obrazovky.</li>
+    <li>Vytvořte si <b>administrátorský účet</b>: své jméno, e-mail a vlastní heslo (alespoň 8 znaků).</li>
+    <li>Vyplňte svou <b>první stanici</b>: název, popis (volitelný) a časové pásmo.</li>
+    <li>Klikněte na <b>Vytvořit účet a stanici</b>. Dostanete se na přihlašovací obrazovku a přihlásíte se e-mailem a heslem, které jste právě vytvořili.</li>
+  </ol>
+  <div class="card"><b>Důležité:</b> tento první přístup proveďte hned po instalaci. Dokud někdo nevytvoří administrátorský účet, každému, kdo adresu otevře, se zobrazí obrazovka nastavení.</div>
+  <h3>HTTPS</h3>
+  <p>Samotný panel odpovídá přes HTTP na portu 8000. Abyste ho vystavili na internetu s pěknou adresou a zámkem, umístěte před něj <b>reverzní proxy</b> (Caddy nebo Nginx) nebo <b>tunel Cloudflare</b>. Panel má vestavěnou podporu tunelu Cloudflare, <b>ve výchozím nastavení vypnutou</b>: zapne se pouze tehdy, když ji povolíte pomocí <code>ENABLE_TUNNEL=1</code> v konfiguraci a zadáte token svého tunelu.</p>
+  <p>Pamatujte, že <b>enkodér DJ</b> (port 8001 a vyšší) a <b>SFTP</b> (2022) se připojují přímo na IP adresu serveru — neprocházejí tunelem ani proxy panelu.</p>
+</section>
+
+<section id="primeiros-passos">
+  <h2>Začínáme</h2>
+  <p>Po přihlášení je nejkratší cesta k poslechu vaší stanice tato:</p>
+  <ol>
+    <li><b>Zkontrolujte stanici</b> vytvořenou během nastavení (název, časové pásmo a popis) v části <b>Upravit nastavení stanice</b>. Chcete-li vytvořit další stanici, použijte <b>Administrace → Stanice → Přidat stanici</b>.</li>
+    <li><b>Nahrajte svou hudbu</b> v části <b>Média</b> (přetáhněte soubory) nebo přes <b>SFTP</b> na portu 2022, pokud je souborů mnoho.</li>
+    <li><b>Vytvořte playlist</b> v části <b>Playlisty</b>, přidejte skladby a nechte ho povolený. Playlist je to, co zásobuje AutoDJ.</li>
+    <li><b>Zkontrolujte frontu</b> v přehledu stanice: „Právě hraje“ a „Další v pořadí“ ukazují, co je ve vysílání. V případě potřeby použijte <b>Přeskočit skladbu</b>.</li>
+    <li><b>Sdílejte veřejnou stránku</b> (<code>/public/NAZEV-STANICE</code>) se svými posluchači, nebo zkopírujte přímý odkaz na stream z mountů stanice.</li>
+  </ol>
+  <div class="card"><b>Tip:</b> začněte s jedním výchozím playlistem obsahujícím vaši hlavní hudbu. Později, vlastním tempem, přidejte znělky, hlášení času a naplánované playlisty pro své pořady.</div>
+</section>
+
+<section id="estacoes">
+  <h2>Stanice</h2>
+  <p>Každá rozhlasová stanice je <b>stanice</b> s vlastními médii, playlisty, DJs, veřejnou stránkou a přehledy. Jediný panel může hostovat několik stanic, každou s vlastním portem pro DJ (8001, 8002, ...).</p>
+  <ul>
+    <li><b>Název a krátký název:</b> název se zobrazuje v panelu a na veřejné stránce; krátký název se stává adresou (<code>/public/my-radio</code>) a cestou streamu. Vyhněte se změně krátkého názvu po sdílení odkazů.</li>
+    <li><b>Časové pásmo:</b> vyberte časové pásmo stanice ze seznamu (stejného jako v oficiálním AzuraCast). Naplánované playlisty, harmonogramy DJ a přehledy toto časové pásmo používají.</li>
+    <li><b>Popis a žánr:</b> zobrazují se na veřejné stránce a pomáhají v rozhlasových adresářích.</li>
+    <li><b>Mounty:</b> vysílací body stanice (MP3/AAC v různých datových tocích) se nacházejí ve vysílací oblasti stanice. Odtud pocházejí odkazy na stream pro weby, aplikace a portály.</li>
+    <li><b>HLS:</b> streamování HLS lze povolit pro každou stanici zvlášť, pro přehrávače a aplikace, které tento formát preferují.</li>
+    <li><b>Vzdálená relé:</b> můžete znovu vysílat stream jiné stanice/serveru jako zdroj stanice.</li>
+    <li><b>Značka:</b> pozadí a výchozí obrázek (logo) pro veřejnou stránku. Skladby bez obalu používají tento obrázek; bez obrázku stanice se použije obrázek panelu.</li>
+  </ul>
+  <div class="card"><b>Úspora CPU:</b> crossfade, AutoCue a ReplayGain jsou v tomto panelu záměrně <b>vypnuté</b>, aby stanice běžela lehce na malém VPS. Přechody mezi skladbami jsou čisté a přímé.</div>
+</section>
+
+<section id="midia">
+  <h2>Média (hudba a soubory)</h2>
+  <p><b>Média</b> obsahují zvukové soubory stanice, uspořádané do složek.</p>
+  <h3>Nahrávání přes panel</h3>
+  <ol>
+    <li>Otevřete stanici a přejděte do části <b>Média</b>.</li>
+    <li>Přetáhněte soubory na obrazovku, nebo klikněte na nahrávání a vyberte soubory.</li>
+    <li>Počkejte, až nahrávání skončí. Název, interpret a obal vložené v souboru se načtou automaticky.</li>
+  </ol>
+  <h3>Nahrávání přes SFTP (mnoho souborů)</h3>
+  <p>Chcete-li nahrát celou knihovnu, použijte program SFTP (FileZilla, WinSCP atd.):</p>
+  <table>
+    <tr><th>Pole</th><th>Hodnota</th></tr>
+    <tr><td>Server</td><td>IP adresa nebo adresa VPS</td></tr>
+    <tr><td>Port</td><td><code>2022</code></td></tr>
+    <tr><td>Uživatelské jméno a heslo</td><td>Účet SFTP vytvořený v panelu pro stanici</td></tr>
+  </table>
+  <p>Nahrajte soubory do složky stanice a poté je zkontrolujte v části <b>Média</b> v panelu. Nezapomeňte otevřít port 2022 ve firewallu.</p>
+  <ul>
+    <li><b>Složky:</b> vytvářejte složky pro udržení pořádku (např. „80s“, „Znělky“) a přidejte celou složku do playlistu najednou.</li>
+    <li><b>Úpravy:</b> název, interpreta, album, obal a playlisty každé skladby lze upravit v panelu.</li>
+    <li><b>Obal:</b> je vložený v souboru; můžete ho nahradit na obrazovce skladby. Bez obalu se zobrazuje obrázek stanice.</li>
+  </ul>
+</section>
+
+<section id="playlists">
+  <h2>Playlisty a plánování</h2>
+  <p><b>Playlisty</b> říkají AutoDJ, co má hrát. V části <b>Playlisty</b> každý z nich vytváříte a upravujete:</p>
+  <ul>
+    <li><b>Rotace (výchozí):</b> hraje neustále; je základem hudebního programu.</li>
+    <li><b>Naplánovaný:</b> hraje pouze ve vyznačených dnech a časech (v časovém pásmu stanice) — pořady, zprávy, bohoslužby atd.</li>
+    <li><b>Jednou za hodinu:</b> přichází v pevné minutě každé hodiny — ideální pro identifikace stanice a reklamy.</li>
+    <li><b>Hudební přání:</b> playlist, ze kterého si posluchači mohou na veřejné stránce přát skladby.</li>
+    <li><b>Znělky:</b> krátké zvukové klipy, které hrají mezi skladbami, s frekvencí, kterou nastavíte.</li>
+    <li><b>Mluvené hlášení času:</b> panel mezi skladbami hlasem ohlásí aktuální čas, takže nemusíte nahrávat 24 souborů.</li>
+  </ul>
+  <h3>Pořadí a opakování</h3>
+  <ul>
+    <li><b>Náhodně:</b> skladby se přehrají v náhodném pořadí. <b>Postupně:</b> hraje v pořadí seznamu — vhodné pro nahrané pořady v očíslovaných částech.</li>
+    <li><b>Vyhýbat se duplicitám:</b> když je zapnuto, AutoDJ se vyhýbá opakování stejné skladby (a stejného interpreta) hned za sebou.</li>
+    <li><b>Váha:</b> playlist s vyšší váhou se v rotaci objevuje častěji.</li>
+  </ul>
+  <h3>Fronta a „další v pořadí“</h3>
+  <p>V přehledu stanice vidíte, co <b>právě hraje</b>, <b>frontu</b> nadcházejících skladeb a tlačítko <b>Přeskočit skladbu</b>. Změny playlistu se uplatní na další skladby ve frontě; ta, která už hraje, se nepřeruší.</p>
+  <div class="card"><b>Pořad ve vysílání:</b> vyhýbejte se úpravám playlistů, mazání fronty nebo restartování vysílání, zatímco je pořad živě nebo jsou připojeni posluchači. Úpravy proveďte předem a nechte frontu běžet.</div>
+</section>
+
+<section id="ao-vivo">
+  <h2>Živé vysílání (DJs a enkodér)</h2>
+  <p>Aby mohl DJ vysílat živě, nejprve vytvořte jeho účet v části <b>Účty streamerů/DJ</b> uvnitř stanice, s vlastním uživatelským jménem a heslem. Když se DJ připojí, převezme vysílání a AutoDJ se pozastaví; když se odpojí, AutoDJ se sám obnoví.</p>
+  <h3>Živé vysílání s enkodérem (BUTT, Mixxx atd.)</h3>
+  <p>Ve svém vysílacím softwaru nakonfigurujte server <b>Icecast</b> (přijímá se také Shoutcast) takto:</p>
+  <table>
+    <tr><th>Pole</th><th>Hodnota</th></tr>
+    <tr><td>Server / adresa</td><td>IP adresa VPS (nikoli adresa panelu nebo tunelu)</td></tr>
+    <tr><td>Port</td><td>Port DJ stanice: <code>8001</code> pro první stanici, <code>8002</code> pro druhou atd.</td></tr>
+    <tr><td>Bod připojení (mount point)</td><td><code>/</code> (jen lomítko)</td></tr>
+    <tr><td>Uživatelské jméno</td><td>Uživatelské jméno účtu DJ vytvořeného v panelu</td></tr>
+    <tr><td>Heslo</td><td>Heslo účtu DJ</td></tr>
+    <tr><td>Formát</td><td>MP3 nebo AAC, s datovým tokem podle vašeho výběru (např. MP3 128 kbps)</td></tr>
+  </table>
+  <ol>
+    <li>Vytvořte účet DJ v panelu a poznamenejte si uživatelské jméno a heslo.</li>
+    <li>V BUTT přidejte server s údaji z tabulky výše a uložte.</li>
+    <li>Klikněte na připojit/přehrát. Panel zobrazí DJ živě na stanici.</li>
+    <li>Pro ukončení se odpojte v enkodéru; AutoDJ obnoví program.</li>
+  </ol>
+  <h3>WebDJ (v prohlížeči)</h3>
+  <p>Není potřeba žádná instalace: otevřete <b>WebDJ</b> stanice z panelu, přihlaste se uživatelským jménem a heslem DJ, povolte mikrofon a vysílejte přímo z prohlížeče. Skvělé pro rychlá vystoupení a testy.</p>
+  <ul>
+    <li><b>Harmonogram DJ:</b> každého DJ můžete omezit na jeho vlastní dny a časy.</li>
+    <li><b>Nahrávání:</b> stanice může nahrávat živá vysílání ke stažení později.</li>
+    <li><b>Odpojit živého DJ:</b> z panelu můžete v případě potřeby odpojit připojeného DJ.</li>
+  </ul>
+  <div class="card"><b>DJ se nemůže připojit?</b> Zkontrolujte v tomto pořadí: správný port stanice (8001, 8002...), mount nastavený jen na <code>/</code>, uživatelské jméno a heslo účtu DJ (nikoli ty do panelu) a port otevřený ve firewallu VPS. Viz také <a href="#solucao-de-problemas">Řešení problémů</a>.</div>
+</section>
+
+<section id="paginas-publicas">
+  <h2>Veřejné stránky</h2>
+  <p>Veřejná stránka je výloha stanice pro posluchače, na adrese <code>/public/NAZEV-STANICE</code>:</p>
+  <ul>
+    <li><b>Přehrávač</b> s obalem, „právě hraje“ a „další v pořadí“.</li>
+    <li><b>Historie</b> naposledy přehrávaných skladeb.</li>
+    <li><b>Hudební přání</b> (pokud jsou na stanici povolena).</li>
+    <li><b>Program</b> vysílání, z naplánovaných playlistů a DJ.</li>
+    <li><b>Podcasty</b> a <b>poslech na vyžádání</b> (soubory k poslechu kdykoli), pokud jsou povoleny.</li>
+    <li><b>Vložený přehrávač</b> pro umístění na web stanice, plus playlisty <code>.pls</code>/<code>.m3u</code> pro otevření v jiných přehrávačích.</li>
+  </ul>
+  <p>Veřejné stránky automaticky sledují jazyk návštěvníka. Obrázek pozadí a logo pocházejí z nastavení značky stanice.</p>
+</section>
+
+<section id="podcasts">
+  <h2>Podcasty</h2>
+  <p>V části <b>Podcasty</b>, uvnitř stanice, vytváříte pořady a zveřejňujete epizody s názvem, popisem a obalem. Epizody se zobrazují na veřejné stránce stanice, aby si je posluchači mohli přehrát kdykoli, odděleně od živého vysílání.</p>
+  <ul>
+    <li>Vytvořte podcast (název, popis, obal) a přidejte epizody nahráním zvukových souborů.</li>
+    <li>Nahrávky živých pořadů se později mohou stát epizodami.</li>
+  </ul>
+</section>
+
+<section id="pedidos">
+  <h2>Hudební přání</h2>
+  <p>S povolenými přáními na stanici si posluchači přejí skladbu z veřejné stránky a ta se zařadí do fronty AutoDJ.</p>
+  <ul>
+    <li>Povolte přání v nastavení stanice a vyberte, ze kterých playlistů si posluchači mohou přát.</li>
+    <li>Existuje minimální interval mezi přáními od stejného posluchače, aby nikdo frontu neovládl.</li>
+    <li>Přání nepřeruší živého DJ: počká, až se AutoDJ vrátí.</li>
+  </ul>
+</section>
+
+<section id="relatorios">
+  <h2>Přehledy a posluchači</h2>
+  <p>V části <b>Přehledy</b> sledujete poslechovost stanice: posluchače v čase, relace, nejhranější skladby a odkud posluchači pocházejí (<b>země a město</b>, prostřednictvím vyhledání polohy veřejné IP adresy — bez externí databáze k instalaci).</p>
+  <ul>
+    <li>Přehled stanice zobrazuje posluchače připojené právě teď, podle mountu.</li>
+    <li>Grafy používají skutečná data shromážděná panelem; zcela nová stanice začíná s prázdnými grafy, což je normální.</li>
+  </ul>
+</section>
+
+<section id="usuarios">
+  <h2>Uživatelé, role a oprávnění</h2>
+  <p>V části <b>Administrace → Uživatelé</b> vytváříte účty pro svůj tým a pro klienty, každý s vlastním e-mailem a heslem.</p>
+  <ul>
+    <li><b>Role:</b> opakovaně použitelné sady oprávnění — například role „Klient“, která spravuje pouze vlastní stanici: její média, playlisty, DJs a přehledy, aniž by viděla ostatní stanice nebo administraci serveru.</li>
+    <li><b>Administrátor:</b> plný přístup, včetně vytváření stanic a uživatelů. Nechte si ho pro sebe.</li>
+    <li><b>Jazyk profilu a časové pásmo:</b> každý uživatel si může vybrat jazyk panelu (z 20) a své předvolby.</li>
+    <li><b>Klíče API:</b> pro integrace (web, aplikace, automatizace) bez použití hesla účtu. Viz <a href="#api">API</a>.</li>
+    <li><b>Webhooky:</b> automatická oznámení jiným systémům, když se na stanici něco stane (změna skladby, DJ jde živě atd.).</li>
+  </ul>
+  <div class="card"><b>Bezpečnost:</b> nikdy nesdílejte administrátorský účet. Pro každého klienta nebo DJ vytvořte vlastní účet se správnou rolí. Heslo DJ je oddělené od hesla do panelu.</div>
+</section>
+
+<section id="backup">
+  <h2>Záloha a obnova</h2>
+  <p>V části <b>Administrace → Zálohy</b> vygenerujete záložní soubor s databází a médii stanic a v případě potřeby ho obnovíte. Formát je <b>kompatibilní se zálohou AzuraCast</b>, což usnadňuje migraci stanice z oficiálního panelu sem (a zpět, pokud byste někdy chtěli).</p>
+  <ol>
+    <li><b>Vytvořit:</b> vygenerujte zálohu z panelu a stáhněte soubor. Uchovávejte ho mimo server (váš počítač, cloudové úložiště, jiný disk).</li>
+    <li><b>Obnovit:</b> nahrajte záložní soubor přes panel a počkejte, až proces skončí, než se dotknete stanic.</li>
+    <li><b>Rutina:</b> zálohujte před aktualizací panelu, před velkými změnami a pravidelně podle toho, jak je stanice vytížená.</li>
+  </ol>
+  <div class="card"><b>Varování:</b> záloha uchovávaná pouze uvnitř téhož VPS vás neochrání, pokud server ztratíte. Stáhněte si kopii jinam.</div>
+</section>
+
+<section id="atualizacoes">
+  <h2>Aktualizace</h2>
+  <p>Chcete-li panel aktualizovat, spusťte znovu <b>stejný instalační příkaz</b>:</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>Instalátor zjistí existující instalaci, aktualizuje pouze kód a <b>zachová vaše data a nastavení</b> (stanice, média, uživatele a konfigurační soubor). Poté restartuje službu a zkontroluje, že panel naběhl.</p>
+  <ul>
+    <li>Nejprve si pro jistotu udělejte <b>zálohu</b>.</li>
+    <li>Aktualizujte v době nízké poslechovosti: vysílání se během procesu restartuje.</li>
+    <li>Po aktualizaci zkontrolujte verzi v patičce panelu.</li>
+  </ul>
+</section>
+
+<section id="solucao-de-problemas">
+  <h2>Řešení problémů</h2>
+  <div class="card"><b>Stanice nehraje / zůstává tichá:</b> zkontrolujte, že je stanice povolena, že v části <b>Média</b> je hudba a že alespoň jeden <b>povolený playlist</b> obsahuje skladby. Podívejte se na frontu v přehledu stanice: bez aktivního playlistu nemá AutoDJ co hrát. Pokud se DJ odpojil a ticho pokračuje, počkejte několik sekund, než se AutoDJ obnoví, nebo skladbu přeskočte z panelu.</div>
+  <div class="card"><b>DJ/enkodér se nemůže připojit:</b> zkontrolujte IP adresu serveru (nepoužívejte adresu panelu přes tunel/proxy), <b>port stanice</b> (8001 pro první stanici, 8002 pro druhou...), mount nastavený jen na <code>/</code> a uživatelské jméno/heslo <b>účtu DJ</b>. Také potvrďte, že je účet DJ povolen a v rámci povoleného harmonogramu, pokud nějaký má.</div>
+  <div class="card"><b>Zavřený port / firewall:</b> panel (8000), DJ (8001 a vyšší) a SFTP (2022) musí být otevřené ve firewallu systému <b>a</b> ve firewallu poskytovatele VPS, pokud nějaký má. Klasický příznak: panel se načte, ale BUTT zůstává navždy ve stavu „připojování“ — téměř vždy je port DJ u poskytovatele zavřený.</div>
+  <div class="card"><b>Zapomněl jsem heslo:</b> pokud má přístup jiný administrátor, může vaše heslo resetovat v části <b>Administrace → Uživatelé</b>. Hesla DJ se mění na účtu DJ, uvnitř stanice. Heslo administrátora uchovávejte na bezpečném místě: bez něj a bez jiného administrátora se obnova musí provést na serveru, s přístupem root k VPS.</div>
+  <div class="card"><b>Stream zpožděný oproti živému vysílání:</b> zpoždění několika sekund (někdy desítek sekund) je u webového rádia normální, kvůli vyrovnávací paměti přehrávače a HLS. Pro odposlech ve studiu/na pódiu neposlouchejte přes stream: použijte přímý zvuk z mixu/enkodéru.</div>
+  <div class="card"><b>Veřejný přehrávač nemá zvuk:</b> prohlížeč povolí zvuk až po klepnutí/kliknutí na přehrávání. Pokud po živém pořadu ztichne, pozastavte a znovu stiskněte přehrávání, aby se přehrávač ke streamu znovu připojil.</div>
+  <div class="card"><b>Obal skladby se nezobrazuje:</b> obal je vložený v souboru. Nahrajte skladbu znovu s obalem nebo obal nahraďte na obrazovce skladby. Bez obalu se použije obrázek stanice.</div>
+  <div class="card"><b>Panel se nenačítá:</b> zkontrolujte, že služba na VPS běží (<code>systemctl status troco-radios</code>) a podívejte se na protokoly (<code>journalctl -u troco-radios -f</code>). Pokud používáte tunel/proxy, otestujte také přímý přístup přes IP adresu na portu 8000, abyste odlišili problém panelu od problému tunelu.</div>
+</section>
+
+<section id="api">
+  <h2>API (pro vývojáře)</h2>
+  <p>Panel má API pro integraci webů, aplikací a automatizací: právě hraje, historie, hudební přání, stanice a administrace. Interaktivní dokumentace (Swagger) je na adrese <a href="/api/docs">/api/docs</a> na vašem vlastním panelu.</p>
+  <ul>
+    <li>Vytvořte si <b>klíč API</b> ve svém profilu a používejte ho ve voláních místo hesla účtu.</li>
+    <li>Veřejné adresy stanice (přehrávač, stream, „právě hraje“) vám umožňují vytvořit vlastní web a aplikaci bez přihlášení.</li>
+    <li><b>Webhooky</b> upozorní váš systém, když se skladba změní nebo DJ jde živě/odchází.</li>
+  </ul>
+</section>
+
+</main>
+<footer>Troço Rádios Py · lehký panel webového rádia · open source (AGPL-3.0), beta · není oficiální AzuraCast</footer>
+</body>
+</html>

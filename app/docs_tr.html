@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troço Rádios Py — Dokümantasyon</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #121212; color: #e8e8e8; line-height: 1.6; }
+  header { background: #f97316; color: #fff; padding: 28px 20px; }
+  header h1 { margin: 0; font-size: 28px; }
+  header p { margin: 6px 0 0; opacity: .92; }
+  nav { background: #1e1e1e; padding: 12px 20px; position: sticky; top: 0; border-bottom: 1px solid #333; }
+  nav a { color: #fb923c; margin: 0 16px 6px 0; text-decoration: none; font-weight: 600; display: inline-block; }
+  nav a:hover { text-decoration: underline; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; }
+  section { margin-bottom: 36px; scroll-margin-top: 90px; }
+  h2 { color: #fb923c; border-bottom: 1px solid #333; padding-bottom: 6px; }
+  h3 { color: #fdba74; }
+  code { background: #262626; padding: 2px 6px; border-radius: 4px; font-size: .92em; word-break: break-all; }
+  pre { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  th, td { border: 1px solid #333; padding: 8px 10px; text-align: left; }
+  th { background: #1e1e1e; color: #fdba74; }
+  .card { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  .card b { color: #fdba74; }
+  a { color: #fb923c; }
+  footer { text-align: center; color: #888; padding: 24px; border-top: 1px solid #333; }
+  @media (max-width: 600px) { header h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Troço Rádios Py — Dokümantasyon</h1>
+  <p>Hafif web radyo paneli kılavuzu: kurulum, istasyonlar, medya, çalma listeleri, canlı yayın, genel sayfalar ve sorun giderme.</p>
+</header>
+<nav>
+  <a href="#visao-geral">Genel bakış</a>
+  <a href="#instalacao">Kurulum</a>
+  <a href="#primeiros-passos">Başlangıç</a>
+  <a href="#estacoes">İstasyonlar</a>
+  <a href="#midia">Medya</a>
+  <a href="#playlists">Çalma listeleri</a>
+  <a href="#ao-vivo">Canlı yayın</a>
+  <a href="#paginas-publicas">Genel sayfalar</a>
+  <a href="#podcasts">Podcast'ler</a>
+  <a href="#pedidos">Şarkı istekleri</a>
+  <a href="#relatorios">Raporlar</a>
+  <a href="#usuarios">Kullanıcılar</a>
+  <a href="#backup">Yedekleme</a>
+  <a href="#atualizacoes">Güncellemeler</a>
+  <a href="#solucao-de-problemas">Sorun giderme</a>
+  <a href="#api">API</a>
+</nav>
+<main>
+
+<section id="visao-geral">
+  <h2>Genel bakış</h2>
+  <p><b>Troço Rádios Py</b>, <b>Python + SQLite</b> ile oluşturulmuş hafif bir web radyo panelidir. Docker, MariaDB veya Redis kullanmaz: dosya tabanlı veritabanına sahip tek bir programdır ve küçük bir VPS üzerinde çalışmak üzere tasarlanmıştır — <b>1 CPU ve 300 MB RAM</b>, bir istasyonu rahatça çalıştırır. Birkaç istasyon veya daha fazla esneklik için 512 MB ile 1 GB arası RAM daha rahattır.</p>
+  <p>Panelden istasyonlar oluşturur, müzik yükler, çalma listeleri ve programlar hazırlar, DJ'lerle canlı yayına çıkar, dinleyici sayfasını yayınlar ve izleyici raporlarını takip edersiniz — hepsi tarayıcıdan.</p>
+  <ul>
+    <li><b>20 dil</b> (resmî AzuraCast ile aynı), tüm metinler çevrilmiş olarak. Giriş ekranındaki seçiciden veya profil tercihinizden değiştirin.</li>
+    <li>Rotasyon, programlanmış ve saatte bir çalma listeleri, jingle'lar ve sesli saat duyuruları içeren <b>AutoDJ</b>.</li>
+    <li>Bir kodlayıcı (BUTT, Mixxx vb.) veya doğrudan tarayıcıda WebDJ ile <b>canlı yayın</b>.</li>
+    <li>Oynatıcı, geçmiş, şarkı istekleri, podcast'ler, program ve isteğe bağlı dinleme içeren <b>genel sayfalar</b>.</li>
+    <li><b>MP3/AAC</b> mount'ları, <b>HLS</b> ve <b>uzak aktarımlar</b>.</li>
+  </ul>
+  <div class="card"><b>Beta:</b> müşteri istasyonlarını üretime almadan önce test edin ve yedeklerinizi saklayın. Troço Rádios Py bağımsız bir açık kaynak projesidir (AGPL-3.0 lisansı) — <b>resmî AzuraCast değildir</b> ve onunla bağlantılı değildir. Resmî olanı kullandıysanız arayüz tanıdık gelecektir, ancak altındaki motor farklı ve çok daha hafiftir.</div>
+  <h3>Kullanılan portlar</h3>
+  <table>
+    <tr><th>Port</th><th>Kullanım</th></tr>
+    <tr><td><code>8000</code></td><td>Panel, genel sayfalar ve HTTP yayınları</td></tr>
+    <tr><td><code>8001</code> ve üzeri</td><td>Canlı kodlayıcı/DJ — istasyon başına bir port (ilki 8001'i, ikincisi 8002'yi kullanır vb.)</td></tr>
+    <tr><td><code>2022</code></td><td>Medya yüklemek için SFTP</td></tr>
+  </table>
+  <p>Panelin yüklenmesi, DJ'lerin bağlanması ve SFTP'nin çalışması için bu portların VPS güvenlik duvarında (ve varsa sağlayıcınızın harici güvenlik duvarında) açık olması gerekir.</p>
+</section>
+
+<section id="instalacao">
+  <h2>Kurulum</h2>
+  <p>Kurulum, <b>Ubuntu veya Debian</b> sunucusunda root olarak çalıştırılan <b>tek bir komuttur</b>:</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>Yükleyici sistemi hazırlar (Python, FFmpeg ve gerekli diğer her şey), paneli <code>/opt/troco-radios-py</code> konumuna kurar, <code>troco-radios</code> hizmetini oluşturur (sunucu açıldığında otomatik başlar) ve sonunda erişim adresini yazdırır.</p>
+  <h3>İlk erişim: kurulum ekranı</h3>
+  <p>Varsayılan bir hesap veya parola yoktur. Panel adresini tarayıcınızda ilk açtığınızda, tıpkı resmî AzuraCast'taki gibi <b>kurulum ekranını</b> (<code>/setup</code>) görürsünüz:</p>
+  <ol>
+    <li>İsterseniz ekranın köşesindeki seçiciden <b>dilinizi</b> seçin.</li>
+    <li><b>Yönetici hesabınızı</b> oluşturun: adınız, e-postanız ve kendi parolanız (en az 8 karakter).</li>
+    <li><b>İlk istasyonunuzu</b> doldurun: ad, açıklama (isteğe bağlı) ve saat dilimi.</li>
+    <li><b>Hesabı ve istasyonu oluştur</b> düğmesine tıklayın. Giriş ekranına gelirsiniz ve az önce oluşturduğunuz e-posta ve parolayla oturum açarsınız.</li>
+  </ol>
+  <div class="card"><b>Önemli:</b> bu ilk erişimi kurulumdan hemen sonra yapın. Birisi yönetici hesabını oluşturana kadar, adresi açan herkes kurulum ekranını görür.</div>
+  <h3>HTTPS</h3>
+  <p>Panelin kendisi 8000 numaralı port üzerinden HTTP ile yanıt verir. Onu güzel bir adres ve kilit simgesiyle internete açmak için önüne bir <b>ters proxy</b> (Caddy veya Nginx) veya bir <b>Cloudflare tüneli</b> koyun. Panelde yerleşik Cloudflare tünel desteği vardır ve <b>varsayılan olarak devre dışıdır</b>: yalnızca yapılandırmada <code>ENABLE_TUNNEL=1</code> ile etkinleştirirseniz ve tünel token'ınızı sağlarsanız açılır.</p>
+  <p><b>DJ kodlayıcısının</b> (8001 ve üzeri portlar) ve <b>SFTP'nin</b> (2022) doğrudan sunucu IP'sine bağlandığını unutmayın — tünelden veya panel proxy'sinden geçmezler.</p>
+</section>
+
+<section id="primeiros-passos">
+  <h2>Başlangıç</h2>
+  <p>Oturum açtıktan sonra, istasyonunuzun çaldığını duymanın en kısa yolu şudur:</p>
+  <ol>
+    <li>Kurulum sırasında oluşturulan <b>istasyonu kontrol edin</b> (ad, saat dilimi ve açıklama); bunu <b>İstasyon ayarlarını düzenle</b> bölümünden yapın. Başka bir istasyon oluşturmak için <b>Yönetim → İstasyonlar → İstasyon ekle</b> yolunu kullanın.</li>
+    <li><b>Müziğinizi yükleyin</b>: <b>Medya</b> bölümünden (dosyaları sürükleyip bırakın) veya çok dosya varsa 2022 numaralı port üzerinden <b>SFTP</b> ile.</li>
+    <li><b>Çalma listeleri</b> bölümünde <b>bir çalma listesi oluşturun</b>, şarkıları ekleyin ve etkin bırakın. AutoDJ'yi besleyen şey çalma listesidir.</li>
+    <li>İstasyon genel bakışında <b>kuyruğu kontrol edin</b>: “Şimdi çalıyor” ve “Sıradaki” yayında ne olduğunu gösterir. Gerekirse <b>Şarkıyı geç</b> düğmesini kullanın.</li>
+    <li><b>Genel sayfayı</b> (<code>/public/ISTASYON-ADI</code>) dinleyicilerinizle paylaşın veya istasyon mount'larından doğrudan yayın bağlantısını kopyalayın.</li>
+  </ol>
+  <div class="card"><b>İpucu:</b> ana müziğinizi içeren tek bir varsayılan çalma listesiyle başlayın. Daha sonra, kendi hızınızda jingle'lar, saat duyuruları ve programlarınız için programlanmış çalma listeleri ekleyin.</div>
+</section>
+
+<section id="estacoes">
+  <h2>İstasyonlar</h2>
+  <p>Her radyo istasyonu bir <b>istasyondur</b>; kendi medyası, çalma listeleri, DJ'leri, genel sayfası ve raporları vardır. Tek bir panel birkaç istasyonu barındırabilir ve her birinin kendi DJ portu vardır (8001, 8002, ...).</p>
+  <ul>
+    <li><b>Ad ve kısa ad:</b> ad panelde ve genel sayfada görünür; kısa ad adres (<code>/public/radyom</code>) ve yayın yolu olur. Bağlantıları paylaştıktan sonra kısa adı değiştirmekten kaçının.</li>
+    <li><b>Saat dilimi:</b> istasyon saat dilimini listeden seçin (resmî AzuraCast ile aynı). Programlanmış çalma listeleri, DJ programları ve raporlar bu saat dilimini kullanır.</li>
+    <li><b>Açıklama ve tür:</b> genel sayfada gösterilir ve radyo dizinlerinde yardımcı olur.</li>
+    <li><b>Mount'lar:</b> istasyonun yayın noktaları (farklı bit hızlarında MP3/AAC), istasyonun yayın alanında bulunur. Web siteleri, uygulamalar ve portallar için yayın bağlantıları buradan gelir.</li>
+    <li><b>HLS:</b> HLS yayını, bu biçimi tercih eden oynatıcılar ve uygulamalar için istasyon başına etkinleştirilebilir.</li>
+    <li><b>Uzak aktarımlar:</b> başka bir istasyonun/sunucunun yayınını istasyon kaynağı olarak yeniden yayınlayabilirsiniz.</li>
+    <li><b>Markalaşma:</b> genel sayfa için arka plan ve varsayılan görsel (logo). Kapak görseli olmayan şarkılar bu görseli kullanır; istasyon görseli yoksa panel görseli kullanılır.</li>
+  </ul>
+  <div class="card"><b>CPU tasarrufu:</b> crossfade, AutoCue ve ReplayGain, istasyonun küçük bir VPS üzerinde hafif çalışması için bu panelde bilerek <b>devre dışı bırakılmıştır</b>. Şarkı geçişleri temiz ve doğrudandır.</div>
+</section>
+
+<section id="midia">
+  <h2>Medya (müzik ve dosyalar)</h2>
+  <p><b>Medya</b>, istasyonun ses dosyalarını klasörler hâlinde düzenlenmiş olarak barındırır.</p>
+  <h3>Panel üzerinden yükleme</h3>
+  <ol>
+    <li>İstasyonu açın ve <b>Medya</b> bölümüne gidin.</li>
+    <li>Dosyaları ekrana sürükleyin veya yüklemeye tıklayıp dosyaları seçin.</li>
+    <li>Yüklemenin bitmesini bekleyin. Dosyaya gömülü başlık, sanatçı ve kapak görseli otomatik olarak okunur.</li>
+  </ol>
+  <h3>SFTP üzerinden yükleme (çok dosya)</h3>
+  <p>Tüm bir arşivi yüklemek için bir SFTP programı kullanın (FileZilla, WinSCP vb.):</p>
+  <table>
+    <tr><th>Alan</th><th>Değer</th></tr>
+    <tr><td>Sunucu</td><td>VPS IP'si veya adresi</td></tr>
+    <tr><td>Port</td><td><code>2022</code></td></tr>
+    <tr><td>Kullanıcı adı ve parola</td><td>Panelde istasyon için oluşturulan SFTP hesabı</td></tr>
+  </table>
+  <p>Dosyaları istasyon klasörüne yükleyin, ardından paneldeki <b>Medya</b> bölümünden kontrol edin. Güvenlik duvarında 2022 numaralı portu açmayı unutmayın.</p>
+  <ul>
+    <li><b>Klasörler:</b> düzenli kalmak için klasörler oluşturun (örn. “80'ler”, “Jingle'lar”) ve tüm bir klasörü bir kerede çalma listesine ekleyin.</li>
+    <li><b>Düzenleme:</b> başlık, sanatçı, albüm, kapak görseli ve her şarkının çalma listeleri panelden ayarlanabilir.</li>
+    <li><b>Kapak görseli:</b> dosyaya gömülü olarak gelir; şarkı ekranında değiştirebilirsiniz. Kapak görseli yoksa istasyon görseli gösterilir.</li>
+  </ul>
+</section>
+
+<section id="playlists">
+  <h2>Çalma listeleri ve programlama</h2>
+  <p><b>Çalma listeleri</b>, AutoDJ'ye ne çalacağını söyler. <b>Çalma listeleri</b> bölümünde her birini oluşturur ve düzenlersiniz:</p>
+  <ul>
+    <li><b>Rotasyon (varsayılan):</b> her zaman çalar; müzik programının temelidir.</li>
+    <li><b>Programlanmış:</b> yalnızca işaretlenen gün ve saatlerde çalar (istasyon saat diliminde) — programlar, haberler, yayınlar vb.</li>
+    <li><b>Saatte bir:</b> her saatin sabit bir dakikasında devreye girer — istasyon kimlikleri ve reklamlar için idealdir.</li>
+    <li><b>İstekler:</b> dinleyicilerin genel sayfadan şarkı isteyebileceği çalma listesi.</li>
+    <li><b>Jingle'lar:</b> şarkılar arasında, yapılandırdığınız sıklıkta çalan kısa ses klipleri.</li>
+    <li><b>Sesli saat duyurusu:</b> panel, şarkılar arasında geçerli saati bir sesle duyurur; böylece 24 dosya kaydetmenize gerek kalmaz.</li>
+  </ul>
+  <h3>Sıra ve tekrar</h3>
+  <ul>
+    <li><b>Karıştır:</b> şarkıları rastgele sıralar. <b>Sıralı:</b> liste sırasıyla çalar — numaralı bölümler hâlindeki kayıtlı programlar için iyidir.</li>
+    <li><b>Tekrarlardan kaçının:</b> açık olduğunda AutoDJ, aynı şarkıyı (ve aynı sanatçıyı) arka arkaya tekrarlamaktan kaçınır.</li>
+    <li><b>Ağırlık:</b> ağırlığı daha yüksek olan bir çalma listesi rotasyonda daha sık görünür.</li>
+  </ul>
+  <h3>Kuyruk ve “sıradaki”</h3>
+  <p>İstasyon genel bakışında <b>şimdi çalanı</b>, yaklaşan şarkıların <b>kuyruğunu</b> ve <b>Şarkıyı geç</b> düğmesini görebilirsiniz. Çalma listesi değişiklikleri kuyruktaki sonraki şarkılara uygulanır; hâlihazırda çalan kesilmez.</p>
+  <div class="card"><b>Program yayında:</b> bir program canlıyken veya dinleyiciler bağlıyken çalma listelerini düzenlemekten, kuyruğu temizlemekten veya yayını yeniden başlatmaktan kaçının. Ayarlamalarınızı önceden yapın ve kuyruğun çalışmasına izin verin.</div>
+</section>
+
+<section id="ao-vivo">
+  <h2>Canlı yayın (DJ'ler ve kodlayıcı)</h2>
+  <p>Bir DJ'nin canlı yayına çıkması için önce istasyon içindeki <b>Yayıncı/DJ hesapları</b> bölümünde kendi kullanıcı adı ve parolasıyla hesabını oluşturun. DJ bağlandığında yayını devralır ve AutoDJ duraklatılır; bağlantıyı kestiğinde AutoDJ kendiliğinden devam eder.</p>
+  <h3>Bir kodlayıcıyla canlı yayına çıkma (BUTT, Mixxx vb.)</h3>
+  <p>Yayın yazılımınızda bir <b>Icecast</b> sunucusunu (Shoutcast da kabul edilir) şu şekilde yapılandırın:</p>
+  <table>
+    <tr><th>Alan</th><th>Değer</th></tr>
+    <tr><td>Sunucu / adres</td><td>VPS IP'si (panel veya tünel adresi değil)</td></tr>
+    <tr><td>Port</td><td>İstasyonun DJ portu: ilk istasyon için <code>8001</code>, ikinci için <code>8002</code> vb.</td></tr>
+    <tr><td>Mount noktası</td><td><code>/</code> (yalnızca eğik çizgi)</td></tr>
+    <tr><td>Kullanıcı adı</td><td>Panelde oluşturulan DJ hesabının kullanıcı adı</td></tr>
+    <tr><td>Parola</td><td>DJ hesabının parolası</td></tr>
+    <tr><td>Biçim</td><td>Tercih ettiğiniz bit hızında MP3 veya AAC (örn. MP3 128 kbps)</td></tr>
+  </table>
+  <ol>
+    <li>DJ hesabını panelde oluşturun ve kullanıcı adını ve parolayı not edin.</li>
+    <li>BUTT'ta yukarıdaki tablodaki ayrıntılarla sunucuyu ekleyin ve kaydedin.</li>
+    <li>Bağlan/oynat düğmesine tıklayın. Panel, DJ'nin istasyonda canlı olduğunu gösterir.</li>
+    <li>Bitirmek için kodlayıcıda bağlantıyı kesin; AutoDJ programa devam eder.</li>
+  </ol>
+  <h3>WebDJ (tarayıcıda)</h3>
+  <p>Kurulum gerekmez: panelden istasyonun <b>WebDJ</b>'sini açın, DJ kullanıcı adı ve parolasıyla oturum açın, mikrofona izin verin ve doğrudan tarayıcıdan yayın yapın. Hızlı çıkışlar ve testler için harikadır.</p>
+  <ul>
+    <li><b>DJ programı:</b> her DJ'yi kendi gün ve saatleriyle sınırlayabilirsiniz.</li>
+    <li><b>Kayıt:</b> istasyon, daha sonra indirmek üzere canlı yayınları kaydedebilir.</li>
+    <li><b>Canlı bir DJ'yi çıkarma:</b> gerekirse panelden bağlı DJ'nin bağlantısını kesebilirsiniz.</li>
+  </ul>
+  <div class="card"><b>DJ bağlanamıyor mu?</b> Şu sırayla kontrol edin: doğru istasyon portu (8001, 8002...), mount yalnızca <code>/</code> olarak ayarlanmış, DJ hesabı kullanıcı adı ve parolası (paneldekiler değil) ve port VPS güvenlik duvarında açık. Ayrıca <a href="#solucao-de-problemas">Sorun giderme</a> bölümüne bakın.</div>
+</section>
+
+<section id="paginas-publicas">
+  <h2>Genel sayfalar</h2>
+  <p>Genel sayfa, <code>/public/ISTASYON-ADI</code> adresinde, istasyonun dinleyiciler için vitrinidir:</p>
+  <ul>
+    <li>Kapak görseli, “şimdi çalıyor” ve “sıradaki” içeren <b>oynatıcı</b>.</li>
+    <li>En son çalınan şarkıların <b>geçmişi</b>.</li>
+    <li><b>Şarkı istekleri</b> (istasyonda etkinse).</li>
+    <li>Programlanmış çalma listelerinden ve DJ'lerden oluşan programın <b>programı</b>.</li>
+    <li>Etkinse <b>podcast'ler</b> ve <b>isteğe bağlı dinleme</b> (her zaman dinlenecek dosyalar).</li>
+    <li>İstasyon web sitesine koymak için <b>gömülü oynatıcı</b> ve diğer oynatıcılarda açmak için <code>.pls</code>/<code>.m3u</code> çalma listeleri.</li>
+  </ul>
+  <p>Genel sayfalar ziyaretçinin dilini otomatik olarak takip eder. Arka plan görseli ve logo, istasyon markalaşma ayarlarından gelir.</p>
+</section>
+
+<section id="podcasts">
+  <h2>Podcast'ler</h2>
+  <p>İstasyon içindeki <b>Podcast'ler</b> bölümünde programlar oluşturur ve başlık, açıklama ve kapak görseliyle bölümler yayınlarsınız. Bölümler, canlı yayından ayrı olarak, dinleyicilerin her zaman oynatabilmesi için istasyonun genel sayfasında görünür.</p>
+  <ul>
+    <li>Podcast'i oluşturun (ad, açıklama, kapak) ve ses dosyalarını yükleyerek bölümler ekleyin.</li>
+    <li>Canlı programların kayıtları daha sonra bölümlere dönüşebilir.</li>
+  </ul>
+</section>
+
+<section id="pedidos">
+  <h2>Şarkı istekleri</h2>
+  <p>İstasyonda istekler etkin olduğunda, dinleyiciler genel sayfadan bir şarkı ister ve şarkı AutoDJ kuyruğuna katılır.</p>
+  <ul>
+    <li>İstasyon ayarlarında istekleri etkinleştirin ve dinleyicilerin hangi çalma listelerinden istekte bulunabileceğini seçin.</li>
+    <li>Aynı dinleyicinin istekleri arasında minimum bir aralık vardır, böylece kimse kuyruğu tekeline alamaz.</li>
+    <li>Bir istek canlı bir DJ'yi kesintiye uğratmaz: AutoDJ'nin geri dönmesini bekler.</li>
+  </ul>
+</section>
+
+<section id="relatorios">
+  <h2>Raporlar ve dinleyiciler</h2>
+  <p><b>Raporlar</b> bölümünde istasyonun izleyicilerini takip edersiniz: zaman içindeki dinleyiciler, oturumlar, en çok çalınan şarkılar ve dinleyicilerin nereden geldiği (<b>ülke ve şehir</b>, genel IP konum sorgusu yoluyla — kurulacak harici veritabanı yoktur).</p>
+  <ul>
+    <li>İstasyon genel bakışı, mount başına şu anda bağlı olan dinleyicileri gösterir.</li>
+    <li>Grafikler panel tarafından toplanan gerçek verileri kullanır; yepyeni bir istasyon boş grafiklerle başlar, bu normaldir.</li>
+  </ul>
+</section>
+
+<section id="usuarios">
+  <h2>Kullanıcılar, roller ve izinler</h2>
+  <p><b>Yönetim → Kullanıcılar</b> bölümünde ekibiniz ve müşterileriniz için her birinin kendi e-postası ve parolası olan hesaplar oluşturursunuz.</p>
+  <ul>
+    <li><b>Roller:</b> yeniden kullanılabilir izin kümeleri — örneğin, yalnızca kendi istasyonunu yöneten bir “Müşteri” rolü: medyası, çalma listeleri, DJ'leri ve raporları; diğer istasyonları veya sunucu yönetimini görmeden.</li>
+    <li><b>Yönetici:</b> istasyonlar ve kullanıcılar oluşturma dâhil tam erişim. Bunu kendinize saklayın.</li>
+    <li><b>Profil dili ve saat dilimi:</b> her kullanıcı panel dilini (20 dil arasından) ve tercihlerini seçebilir.</li>
+    <li><b>API anahtarları:</b> hesap parolasını kullanmadan entegrasyonlar (web sitesi, uygulama, otomasyonlar) için. <a href="#api">API</a> bölümüne bakın.</li>
+    <li><b>Webhook'lar:</b> istasyonda bir şey olduğunda (şarkı değişimi, DJ canlı yayına çıkması vb.) diğer sistemlere otomatik bildirimler.</li>
+  </ul>
+  <div class="card"><b>Güvenlik:</b> yönetici hesabını asla paylaşmayın. Her müşteri veya DJ için doğru role sahip kendi hesabını oluşturun. DJ parolası panel parolasından ayrıdır.</div>
+</section>
+
+<section id="backup">
+  <h2>Yedekleme ve geri yükleme</h2>
+  <p><b>Yönetim → Yedekler</b> bölümünde veritabanını ve istasyonların medyasını içeren bir yedek dosyası oluşturur ve gerektiğinde geri yüklersiniz. Biçim, <b>AzuraCast yedeğiyle uyumludur</b>; bu, bir istasyonu resmî panelden buraya (ve isterseniz geri) taşımayı kolaylaştırır.</p>
+  <ol>
+    <li><b>Oluştur:</b> yedeği panelden oluşturun ve dosyayı indirin. Sunucunun dışında saklayın (bilgisayarınız, bulut depolama, başka bir disk).</li>
+    <li><b>Geri yükle:</b> yedek dosyasını panel üzerinden yükleyin ve istasyonlara dokunmadan önce işlemin bitmesini bekleyin.</li>
+    <li><b>Rutin:</b> paneli güncellemeden önce, büyük değişikliklerden önce ve istasyonun yoğunluğuna göre düzenli olarak yedek alın.</li>
+  </ol>
+  <div class="card"><b>Uyarı:</b> yalnızca aynı VPS içinde saklanan bir yedek, sunucu kaybolursa sizi korumaz. Bir kopyayı başka bir yere indirin.</div>
+</section>
+
+<section id="atualizacoes">
+  <h2>Güncellemeler</h2>
+  <p>Paneli güncellemek için <b>aynı kurulum komutunu</b> tekrar çalıştırın:</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>Yükleyici mevcut kurulumu algılar, yalnızca kodu günceller ve <b>verilerinizi ve ayarlarınızı korur</b> (istasyonlar, medya, kullanıcılar ve yapılandırma dosyası). Ardından hizmeti yeniden başlatır ve panelin açıldığını kontrol eder.</p>
+  <ul>
+    <li>Her ihtimale karşı önce bir <b>yedek alın</b>.</li>
+    <li>İzleyicinin az olduğu bir zamanda güncelleyin: işlem sırasında yayın yeniden başlar.</li>
+    <li>Güncellemeden sonra panel alt bilgisindeki sürümü kontrol edin.</li>
+  </ul>
+</section>
+
+<section id="solucao-de-problemas">
+  <h2>Sorun giderme</h2>
+  <div class="card"><b>İstasyon çalmıyor / sessiz kalıyor:</b> istasyonun etkin olduğunu, <b>Medya</b> bölümünde müzik bulunduğunu ve en az bir <b>etkin çalma listesinin</b> şarkı içerdiğini kontrol edin. İstasyon genel bakışındaki kuyruğa bakın: aktif bir çalma listesi yoksa AutoDJ'nin çalacak bir şeyi yoktur. Bir DJ bağlantıyı kestiyse ve sessizlik devam ediyorsa, AutoDJ'nin devam etmesi için birkaç saniye bekleyin veya panelden şarkıyı geçin.</div>
+  <div class="card"><b>DJ/kodlayıcı bağlanamıyor:</b> sunucu IP'sini (tünel/proxy panel adresini kullanmayın), <b>istasyon portunu</b> (ilk istasyon için 8001, ikinci için 8002...), yalnızca <code>/</code> olarak ayarlanmış mount'u ve <b>DJ hesabı</b> kullanıcı adını/parolasını kontrol edin. Ayrıca DJ hesabının etkin olduğunu ve varsa izin verilen programı içinde olduğunu doğrulayın.</div>
+  <div class="card"><b>Kapalı port / güvenlik duvarı:</b> panel (8000), DJ (8001 ve üzeri) ve SFTP (2022), sistem güvenlik duvarında <b>ve</b> varsa VPS sağlayıcısının güvenlik duvarında açık olmalıdır. Klasik belirti: panel yüklenir, ancak BUTT sonsuza kadar “bağlanıyor” durumunda kalır — neredeyse her zaman DJ portu sağlayıcıda kapalıdır.</div>
+  <div class="card"><b>Parolamı unuttum:</b> başka bir yöneticinin erişimi varsa, parolanızı <b>Yönetim → Kullanıcılar</b> bölümünden sıfırlayabilir. DJ parolaları, istasyon içindeki DJ hesabında değiştirilir. Yönetici parolasını güvenli bir yerde saklayın: o olmadan ve başka bir yönetici olmadan, kurtarma VPS'ye root erişimiyle sunucuda yapılmalıdır.</div>
+  <div class="card"><b>Yayın canlıya kıyasla gecikmeli:</b> birkaç saniyelik (bazen onlarca saniyelik) bir gecikme, oynatıcı arabelleğe alma ve HLS nedeniyle web radyosunda normaldir. Stüdyo/sahne izlemesi için yayın üzerinden dinlemeyin: mikserden/kodlayıcıdan gelen doğrudan sesi kullanın.</div>
+  <div class="card"><b>Genel oynatıcıda ses yok:</b> tarayıcı, sese yalnızca oynat düğmesine dokunulduktan/tıklandıktan sonra izin verir. Canlı bir programdan sonra sessizleşirse, oynatıcının yayına yeniden bağlanması için duraklatın ve tekrar oynat düğmesine basın.</div>
+  <div class="card"><b>Şarkı kapak görseli görünmüyor:</b> kapak görseli dosyaya gömülü olarak gelir. Şarkıyı kapak görseliyle yeniden yükleyin veya şarkı ekranında kapağı değiştirin. Kapak görseli yoksa istasyon görseli kullanılır.</div>
+  <div class="card"><b>Panel yüklenmiyor:</b> hizmetin VPS üzerinde çalıştığını kontrol edin (<code>systemctl status troco-radios</code>) ve günlükleri inceleyin (<code>journalctl -u troco-radios -f</code>). Bir tünel/proxy kullanıyorsanız, bir panel sorununu bir tünel sorunundan ayırt etmek için 8000 numaralı port üzerinden IP ile doğrudan erişimi de test edin.</div>
+</section>
+
+<section id="api">
+  <h2>API (geliştiriciler için)</h2>
+  <p>Panelin web sitelerini, uygulamaları ve otomasyonları entegre etmek için bir API'si vardır: şimdi çalıyor, geçmiş, istekler, istasyonlar ve yönetim. Etkileşimli dokümantasyon (Swagger), kendi panelinizdeki <a href="/api/docs">/api/docs</a> adresindedir.</p>
+  <ul>
+    <li>Profilinizde bir <b>API anahtarı</b> oluşturun ve çağrılarınızda hesap parolası yerine onu kullanın.</li>
+    <li>İstasyonun genel adresleri (oynatıcı, yayın, “şimdi çalıyor”), oturum açmadan kendi web sitenizi ve uygulamanızı oluşturmanıza olanak tanır.</li>
+    <li><b>Webhook'lar</b>, şarkı değiştiğinde veya bir DJ canlı yayına çıktığında/ayrıldığında sisteminize bildirim gönderir.</li>
+  </ul>
+</section>
+
+</main>
+<footer>Troço Rádios Py · hafif web radyo paneli · açık kaynak (AGPL-3.0), beta · resmî AzuraCast değildir</footer>
+</body>
+</html>

@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troço Rádios Py — 文档</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #121212; color: #e8e8e8; line-height: 1.6; }
+  header { background: #f97316; color: #fff; padding: 28px 20px; }
+  header h1 { margin: 0; font-size: 28px; }
+  header p { margin: 6px 0 0; opacity: .92; }
+  nav { background: #1e1e1e; padding: 12px 20px; position: sticky; top: 0; border-bottom: 1px solid #333; }
+  nav a { color: #fb923c; margin: 0 16px 6px 0; text-decoration: none; font-weight: 600; display: inline-block; }
+  nav a:hover { text-decoration: underline; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; }
+  section { margin-bottom: 36px; scroll-margin-top: 90px; }
+  h2 { color: #fb923c; border-bottom: 1px solid #333; padding-bottom: 6px; }
+  h3 { color: #fdba74; }
+  code { background: #262626; padding: 2px 6px; border-radius: 4px; font-size: .92em; word-break: break-all; }
+  pre { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  th, td { border: 1px solid #333; padding: 8px 10px; text-align: left; }
+  th { background: #1e1e1e; color: #fdba74; }
+  .card { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  .card b { color: #fdba74; }
+  a { color: #fb923c; }
+  footer { text-align: center; color: #888; padding: 24px; border-top: 1px solid #333; }
+  @media (max-width: 600px) { header h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Troço Rádios Py — 文档</h1>
+  <p>轻量级网络电台面板指南：安装、电台、媒体、播放列表、直播、公开页面和故障排查。</p>
+</header>
+<nav>
+  <a href="#visao-geral">概述</a>
+  <a href="#instalacao">安装</a>
+  <a href="#primeiros-passos">快速入门</a>
+  <a href="#estacoes">电台</a>
+  <a href="#midia">媒体</a>
+  <a href="#playlists">播放列表</a>
+  <a href="#ao-vivo">直播</a>
+  <a href="#paginas-publicas">公开页面</a>
+  <a href="#podcasts">播客</a>
+  <a href="#pedidos">点歌</a>
+  <a href="#relatorios">报告</a>
+  <a href="#usuarios">用户</a>
+  <a href="#backup">备份</a>
+  <a href="#atualizacoes">更新</a>
+  <a href="#solucao-de-problemas">故障排查</a>
+  <a href="#api">API</a>
+</nav>
+<main>
+
+<section id="visao-geral">
+  <h2>概述</h2>
+  <p><b>Troço Rádios Py</b> 是一个使用 <b>Python + SQLite</b> 构建的轻量级网络电台面板。它不使用 Docker、MariaDB 或 Redis：它是一个带有基于文件的数据库的单一程序，专为在小型 VPS 上运行而设计——<b>1 个 CPU 和 300 MB 内存</b>即可轻松运行一个电台。对于多个电台或更大的余量，512 MB 到 1 GB 内存会更舒适。</p>
+  <p>通过面板，您可以创建电台、上传音乐、构建播放列表和节目表、与 DJ 一起直播、发布听众页面并查看听众报告——全部在浏览器中完成。</p>
+  <ul>
+    <li><b>20 种语言</b>（与官方 AzuraCast 相同），所有文本均已翻译。可在登录界面的选择器中切换，或在个人资料偏好中设置。</li>
+    <li><b>AutoDJ</b>，支持轮播、定时和每小时一次的播放列表、台标音乐和语音报时。</li>
+    <li><b>直播</b>，可使用编码器（BUTT、Mixxx 等）或直接在浏览器中使用 WebDJ。</li>
+    <li><b>公开页面</b>，包含播放器、播放历史、点歌、播客、节目表和点播。</li>
+    <li><b>MP3/AAC</b> 挂载点、<b>HLS</b> 和<b>远程中继</b>。</li>
+  </ul>
+  <div class="card"><b>Beta 版：</b>在将客户电台投入生产之前请先测试，并保留备份。Troço Rádios Py 是一个独立的开源项目（AGPL-3.0 许可证）——它<b>不是官方的 AzuraCast</b>，也与其没有关联。如果您使用过官方版本，界面会感觉很熟悉，但其底层引擎不同，而且要轻得多。</div>
+  <h3>使用的端口</h3>
+  <table>
+    <tr><th>端口</th><th>用途</th></tr>
+    <tr><td><code>8000</code></td><td>面板、公开页面和 HTTP 流</td></tr>
+    <tr><td><code>8001</code> 及以上</td><td>直播编码器/DJ——每个电台一个端口（第一个使用 8001，第二个使用 8002，依此类推）</td></tr>
+    <tr><td><code>2022</code></td><td>用于上传媒体的 SFTP</td></tr>
+  </table>
+  <p>这些端口必须在 VPS 防火墙中开放（如果服务商有外部防火墙，也需在其中开放），面板才能加载、DJ 才能连接、SFTP 才能工作。</p>
+</section>
+
+<section id="instalacao">
+  <h2>安装</h2>
+  <p>安装只需在 <b>Ubuntu 或 Debian</b> 服务器上以 root 身份运行<b>一条命令</b>：</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>安装程序会准备系统（Python、FFmpeg 和其他所需组件），将面板安装到 <code>/opt/troco-radios-py</code>，创建 <code>troco-radios</code> 服务（服务器启动时自动启动），并在结束时打印访问地址。</p>
+  <h3>首次访问：设置界面</h3>
+  <p>没有默认账户或密码。首次在浏览器中打开面板地址时，您会看到<b>设置界面</b>（<code>/setup</code>），与官方 AzuraCast 一样：</p>
+  <ol>
+    <li>如果需要，在屏幕角落的选择器中选择您的<b>语言</b>。</li>
+    <li>创建您的<b>管理员账户</b>：您的姓名、电子邮箱和您自己的密码（至少 8 个字符）。</li>
+    <li>填写您的<b>第一个电台</b>：名称、描述（可选）和时区。</li>
+    <li>点击<b>创建账户和电台</b>。您将进入登录界面，使用刚刚创建的电子邮箱和密码登录。</li>
+  </ol>
+  <div class="card"><b>重要：</b>请在安装后立即进行首次访问。在有人创建管理员账户之前，任何打开该地址的人都会看到设置界面。</div>
+  <h3>HTTPS</h3>
+  <p>面板本身通过 8000 端口以 HTTP 方式响应。要以美观的地址和挂锁图标将其暴露在互联网上，请在其前面放置一个<b>反向代理</b>（Caddy 或 Nginx）或 <b>Cloudflare 隧道</b>。面板内置了 Cloudflare 隧道支持，<b>默认禁用</b>：只有当您在配置中通过 <code>ENABLE_TUNNEL=1</code> 启用它并提供隧道令牌时，它才会开启。</p>
+  <p>请记住，<b>DJ 编码器</b>（8001 及以上端口）和 <b>SFTP</b>（2022）直接连接到服务器 IP——它们不经过隧道或面板代理。</p>
+</section>
+
+<section id="primeiros-passos">
+  <h2>快速入门</h2>
+  <p>登录后，听到您的电台播放的最短路径是：</p>
+  <ol>
+    <li>在<b>编辑电台设置</b>下<b>检查电台</b>（在设置期间创建的名称、时区和描述）。要创建另一个电台，请使用<b>管理 → 电台 → 添加电台</b>。</li>
+    <li>在<b>媒体</b>下<b>上传您的音乐</b>（拖放文件），如果文件很多，则通过 2022 端口的 <b>SFTP</b> 上传。</li>
+    <li>在<b>播放列表</b>下<b>创建一个播放列表</b>，添加歌曲并保持启用。播放列表是为 AutoDJ 提供内容的来源。</li>
+    <li>在电台概览中<b>查看队列</b>：“正在播放”和“下一首”显示正在播出的内容。如有需要，使用<b>跳过歌曲</b>。</li>
+    <li>与听众<b>分享公开页面</b>（<code>/public/STATION-NAME</code>），或从电台挂载点复制直接流链接。</li>
+  </ol>
+  <div class="card"><b>提示：</b>从一个包含您主要音乐的默认播放列表开始。之后，按您自己的节奏，为您的节目添加台标音乐、报时和定时播放列表。</div>
+</section>
+
+<section id="estacoes">
+  <h2>电台</h2>
+  <p>每个广播电台都是一个<b>电台</b>，拥有自己的媒体、播放列表、DJ、公开页面和报告。单个面板可以托管多个电台，每个电台都有自己的 DJ 端口（8001、8002……）。</p>
+  <ul>
+    <li><b>名称和短名称：</b>名称显示在面板和公开页面上；短名称成为地址（<code>/public/my-radio</code>）和流路径。分享链接后请避免更改短名称。</li>
+    <li><b>时区：</b>从列表中选择电台时区（与官方 AzuraCast 相同）。定时播放列表、DJ 节目表和报告使用此时区。</li>
+    <li><b>描述和类型：</b>显示在公开页面上，有助于在电台目录中展示。</li>
+    <li><b>挂载点：</b>电台的广播点（不同比特率的 MP3/AAC）位于电台的广播区域。网站、应用和门户的流链接就来自那里。</li>
+    <li><b>HLS：</b>可以为每个电台启用 HLS 流媒体，供偏好该格式的播放器和应用使用。</li>
+    <li><b>远程中继：</b>您可以将另一个电台/服务器的流作为电台源进行转播。</li>
+    <li><b>品牌：</b>公开页面的背景和默认封面（标志）。没有封面的歌曲使用此封面；如果电台没有封面，则使用面板封面。</li>
+  </ul>
+  <div class="card"><b>节省 CPU：</b>交叉淡化、AutoCue 和 ReplayGain 在此面板中是<b>故意禁用</b>的，以便电台在小型 VPS 上轻量运行。歌曲过渡干净直接。</div>
+</section>
+
+<section id="midia">
+  <h2>媒体（音乐和文件）</h2>
+  <p><b>媒体</b>存放电台的音频文件，按文件夹组织。</p>
+  <h3>通过面板上传</h3>
+  <ol>
+    <li>打开电台并进入<b>媒体</b>。</li>
+    <li>将文件拖到屏幕上，或点击上传并选择文件。</li>
+    <li>等待上传完成。文件中嵌入的标题、艺术家和封面会自动读取。</li>
+  </ol>
+  <h3>通过 SFTP 上传（大量文件）</h3>
+  <p>要上传整个曲库，请使用 SFTP 程序（FileZilla、WinSCP 等）：</p>
+  <table>
+    <tr><th>字段</th><th>值</th></tr>
+    <tr><td>服务器</td><td>VPS IP 或地址</td></tr>
+    <tr><td>端口</td><td><code>2022</code></td></tr>
+    <tr><td>用户名和密码</td><td>在面板中为该电台创建的 SFTP 账户</td></tr>
+  </table>
+  <p>将文件上传到电台文件夹，然后在面板的<b>媒体</b>下查看它们。不要忘记在防火墙中开放 2022 端口。</p>
+  <ul>
+    <li><b>文件夹：</b>创建文件夹以保持井然有序（例如“80s”、“Jingles”），并一次性将整个文件夹添加到播放列表。</li>
+    <li><b>编辑：</b>可以在面板中调整标题、艺术家、专辑、封面和每首歌曲的播放列表。</li>
+    <li><b>封面：</b>来自文件内嵌；您可以在歌曲界面替换它。没有封面时，显示电台封面。</li>
+  </ul>
+</section>
+
+<section id="playlists">
+  <h2>播放列表和节目安排</h2>
+  <p><b>播放列表</b>告诉 AutoDJ 播放什么。在<b>播放列表</b>下，您可以创建和编辑每个播放列表：</p>
+  <ul>
+    <li><b>轮播（默认）：</b>一直播放；是音乐节目的基础。</li>
+    <li><b>定时：</b>仅在标记的日期和时间播放（按电台时区）——节目、新闻、礼拜等。</li>
+    <li><b>每小时一次：</b>在每小时的固定分钟进入——非常适合电台标识和广告。</li>
+    <li><b>点歌：</b>听众可以在公开页面上点歌的播放列表。</li>
+    <li><b>台标音乐：</b>在歌曲之间播放的短音频片段，频率由您配置。</li>
+    <li><b>语音报时：</b>面板在歌曲之间用语音播报当前时间，这样您就不需要录制 24 个文件。</li>
+  </ul>
+  <h3>顺序和重复</h3>
+  <ul>
+    <li><b>随机播放：</b>随机播放歌曲。<b>顺序播放：</b>按列表顺序播放——适合编号分段的录制节目。</li>
+    <li><b>避免重复：</b>开启时，AutoDJ 会避免连续重复同一首歌曲（和同一位艺术家）。</li>
+    <li><b>权重：</b>权重较高的播放列表在轮播中出现得更频繁。</li>
+  </ul>
+  <h3>队列和“下一首”</h3>
+  <p>在电台概览中，您可以看到<b>正在播放</b>的内容、即将播放歌曲的<b>队列</b>和<b>跳过歌曲</b>按钮。播放列表的更改适用于队列中的下一首歌曲；已经播放的歌曲不会被切断。</p>
+  <div class="card"><b>节目正在播出：</b>在节目直播或听众已连接时，避免编辑播放列表、清空队列或重新启动广播。提前做好调整，让队列运行。</div>
+</section>
+
+<section id="ao-vivo">
+  <h2>直播（DJ 和编码器）</h2>
+  <p>要让 DJ 直播，首先在电台内的<b>主播/DJ 账户</b>下创建他们的账户，使用他们自己的用户名和密码。当 DJ 连接时，他们接管广播，AutoDJ 暂停；当他们断开连接时，AutoDJ 会自行恢复。</p>
+  <h3>使用编码器直播（BUTT、Mixxx 等）</h3>
+  <p>在您的广播软件中，按如下方式配置 <b>Icecast</b> 服务器（也接受 Shoutcast）：</p>
+  <table>
+    <tr><th>字段</th><th>值</th></tr>
+    <tr><td>服务器 / 地址</td><td>VPS IP（不是面板或隧道地址）</td></tr>
+    <tr><td>端口</td><td>电台的 DJ 端口：第一个电台为 <code>8001</code>，第二个为 <code>8002</code>，依此类推</td></tr>
+    <tr><td>挂载点</td><td><code>/</code>（只有斜杠）</td></tr>
+    <tr><td>用户名</td><td>在面板中创建的 DJ 账户的用户名</td></tr>
+    <tr><td>密码</td><td>DJ 账户的密码</td></tr>
+    <tr><td>格式</td><td>MP3 或 AAC，采用您偏好的比特率（例如 MP3 128 kbps）</td></tr>
+  </table>
+  <ol>
+    <li>在面板中创建 DJ 账户，并记下用户名和密码。</li>
+    <li>在 BUTT 中，使用上表中的详细信息添加服务器并保存。</li>
+    <li>点击连接/播放。面板会显示 DJ 在电台直播。</li>
+    <li>要结束，在编码器中断开连接；AutoDJ 将恢复节目。</li>
+  </ol>
+  <h3>WebDJ（在浏览器中）</h3>
+  <p>无需安装：从面板打开电台的 <b>WebDJ</b>，使用 DJ 用户名和密码登录，允许麦克风，直接从浏览器广播。非常适合快速露面和测试。</p>
+  <ul>
+    <li><b>DJ 节目表：</b>您可以将每个 DJ 限制在其自己的日期和时间。</li>
+    <li><b>录制：</b>电台可以录制直播以便稍后下载。</li>
+    <li><b>踢出直播 DJ：</b>如有需要，您可以从面板断开已连接 DJ 的连接。</li>
+  </ul>
+  <div class="card"><b>DJ 无法连接？</b>按此顺序检查：电台端口是否正确（8001、8002……）、挂载点是否仅设置为 <code>/</code>、DJ 账户的用户名和密码（不是面板的），以及 VPS 防火墙中端口是否开放。另请参阅<a href="#solucao-de-problemas">故障排查</a>。</div>
+</section>
+
+<section id="paginas-publicas">
+  <h2>公开页面</h2>
+  <p>公开页面是电台面向听众的门面，位于 <code>/public/STATION-NAME</code>：</p>
+  <ul>
+    <li><b>播放器</b>，包含封面、“正在播放”和“下一首”。</li>
+    <li>最近播放歌曲的<b>历史</b>。</li>
+    <li><b>点歌</b>（如果电台已启用）。</li>
+    <li>来自定时播放列表和 DJ 的节目<b>节目表</b>。</li>
+    <li><b>播客</b>和<b>点播</b>（可随时收听的文件），如果已启用。</li>
+    <li>可放在电台网站上的<b>嵌入式播放器</b>，以及可在其他播放器中打开的 <code>.pls</code>/<code>.m3u</code> 播放列表。</li>
+  </ul>
+  <p>公开页面会自动跟随访客的语言。背景封面和标志来自电台品牌设置。</p>
+</section>
+
+<section id="podcasts">
+  <h2>播客</h2>
+  <p>在电台内的<b>播客</b>下，您可以创建节目并发布带有标题、描述和封面的剧集。剧集出现在电台的公开页面上，供听众随时播放，与直播分开。</p>
+  <ul>
+    <li>创建播客（名称、描述、封面），并通过上传音频文件添加剧集。</li>
+    <li>直播节目的录音之后可以成为剧集。</li>
+  </ul>
+</section>
+
+<section id="pedidos">
+  <h2>点歌</h2>
+  <p>在电台启用点歌后，听众从公开页面点歌，它将加入 AutoDJ 队列。</p>
+  <ul>
+    <li>在电台设置中启用点歌，并选择听众可以从哪些播放列表点歌。</li>
+    <li>同一听众的点歌之间有最小间隔，以免有人垄断队列。</li>
+    <li>点歌不会打断直播 DJ：它会等待 AutoDJ 返回。</li>
+  </ul>
+</section>
+
+<section id="relatorios">
+  <h2>报告和听众</h2>
+  <p>在<b>报告</b>下，您可以跟踪电台的听众：随时间变化的听众、会话、播放最多的歌曲以及听众来自哪里（<b>国家和城市</b>，通过公共 IP 位置查询——无需安装外部数据库）。</p>
+  <ul>
+    <li>电台概览按挂载点显示当前连接的听众。</li>
+    <li>图表使用面板收集的真实数据；全新电台的图表为空，这是正常的。</li>
+  </ul>
+</section>
+
+<section id="usuarios">
+  <h2>用户、角色和权限</h2>
+  <p>在<b>管理 → 用户</b>下，您为团队和客户创建账户，每人都有自己的电子邮箱和密码。</p>
+  <ul>
+    <li><b>角色：</b>可重用的权限集——例如，一个“客户”角色只能管理他们自己的电台：其媒体、播放列表、DJ 和报告，而看不到其他电台或服务器管理。</li>
+    <li><b>管理员：</b>完全访问权限，包括创建电台和用户。请为自己保留。</li>
+    <li><b>个人资料语言和时区：</b>每个用户可以选择面板语言（20 种语言之一）和偏好。</li>
+    <li><b>API 密钥：</b>用于集成（网站、应用、自动化），无需使用账户密码。请参阅 <a href="#api">API</a>。</li>
+    <li><b>Webhooks：</b>当电台发生某事时（歌曲切换、DJ 开始直播等），向其他系统发送自动通知。</li>
+  </ul>
+  <div class="card"><b>安全：</b>切勿共享管理员账户。为每个客户或 DJ 创建他们自己的账户，并赋予正确的角色。DJ 密码与面板密码是分开的。</div>
+</section>
+
+<section id="backup">
+  <h2>备份和恢复</h2>
+  <p>在<b>管理 → 备份</b>下，您可以生成一个包含数据库和电台媒体的备份文件，并在需要时恢复它。该格式<b>与 AzuraCast 备份兼容</b>，这使得将电台从官方迁移到这里（如果您愿意，也可以迁回）变得容易。</p>
+  <ol>
+    <li><b>创建：</b>从面板生成备份并下载文件。将其保存在服务器之外（您的电脑、云存储、另一块磁盘）。</li>
+    <li><b>恢复：</b>通过面板上传备份文件，并在操作电台之前等待过程完成。</li>
+    <li><b>例行：</b>在更新面板之前、进行重大更改之前，以及根据电台繁忙程度定期备份。</li>
+  </ol>
+  <div class="card"><b>警告：</b>仅保存在同一 VPS 内的备份，在服务器丢失时无法保护您。请在其他地方下载一份副本。</div>
+</section>
+
+<section id="atualizacoes">
+  <h2>更新</h2>
+  <p>要更新面板，请再次运行<b>相同的安装命令</b>：</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>安装程序会检测现有安装，仅更新代码，并<b>保留您的数据和设置</b>（电台、媒体、用户和配置文件）。然后它会重新启动服务，并检查面板是否已启动。</p>
+  <ul>
+    <li>以防万一，请先<b>备份</b>。</li>
+    <li>在听众较少的时间更新：广播在过程中会重新启动。</li>
+    <li>更新后检查面板页脚中的版本。</li>
+  </ul>
+</section>
+
+<section id="solucao-de-problemas">
+  <h2>故障排查</h2>
+  <div class="card"><b>电台不播放 / 保持静默：</b>检查电台是否已启用、<b>媒体</b>下是否有音乐，以及至少一个<b>已启用的播放列表</b>是否有歌曲。查看电台概览中的队列：没有活跃的播放列表，AutoDJ 就没有可播放的内容。如果 DJ 断开连接后静默仍持续，请等待几秒钟让 AutoDJ 恢复，或从面板跳过歌曲。</div>
+  <div class="card"><b>DJ/编码器无法连接：</b>检查服务器 IP（不要使用隧道/代理面板地址）、<b>电台端口</b>（第一个电台为 8001，第二个为 8002……）、挂载点是否仅设置为 <code>/</code>，以及 <b>DJ 账户</b>的用户名/密码。还要确认 DJ 账户已启用，并且如果有允许的节目表，则在其范围内。</div>
+  <div class="card"><b>端口关闭 / 防火墙：</b>面板（8000）、DJ（8001 及以上）和 SFTP（2022）必须在系统防火墙<b>以及</b> VPS 服务商的防火墙（如果有）中开放。典型症状：面板能加载，但 BUTT 一直“连接中”——几乎总是服务商处 DJ 端口关闭。</div>
+  <div class="card"><b>我忘记了密码：</b>如果另一位管理员有访问权限，他们可以在<b>管理 → 用户</b>下重置您的密码。DJ 密码在电台内的 DJ 账户上更改。请将管理员密码保存在安全的地方：没有它，也没有另一位管理员，恢复就必须在服务器上通过 VPS 的 root 访问权限进行。</div>
+  <div class="card"><b>流相对于直播有延迟：</b>几秒钟（有时几十秒）的延迟在网络电台中是正常的，这是由于播放器缓冲和 HLS。对于演播室/舞台监听，不要通过流收听：请使用调音台/编码器的直接声音。</div>
+  <div class="card"><b>公开播放器没有声音：</b>浏览器仅在点按/点击播放后才允许音频。如果直播节目后变静默，请暂停并再次按播放，以便播放器重新连接到流。</div>
+  <div class="card"><b>歌曲封面不显示：</b>封面来自文件内嵌。重新上传带封面的歌曲，或在歌曲界面替换封面。没有封面时，使用电台封面。</div>
+  <div class="card"><b>面板无法加载：</b>检查 VPS 上服务是否正在运行（<code>systemctl status troco-radios</code>）并查看日志（<code>journalctl -u troco-radios -f</code>）。如果您使用隧道/代理，还请通过 8000 端口的 IP 测试直接访问，以区分面板问题和隧道问题。</div>
+</section>
+
+<section id="api">
+  <h2>API（面向开发者）</h2>
+  <p>面板有一个 API，用于集成网站、应用和自动化：正在播放、历史、点歌、电台和管理。交互式文档（Swagger）位于您自己面板的 <a href="/api/docs">/api/docs</a>。</p>
+  <ul>
+    <li>在您的个人资料中创建 <b>API 密钥</b>，并在调用中使用它代替账户密码。</li>
+    <li>电台的公开地址（播放器、流、“正在播放”）让您无需登录即可构建自己的网站和应用。</li>
+    <li><b>Webhooks</b> 在歌曲切换或 DJ 开始直播/离开时通知您的系统。</li>
+  </ul>
+</section>
+
+</main>
+<footer>Troço Rádios Py · 轻量级网络电台面板 · 开源（AGPL-3.0），Beta 版 · 不是官方的 AzuraCast</footer>
+</body>
+</html>

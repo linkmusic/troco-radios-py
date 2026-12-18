@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troço Rádios Py — Documentazione</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #121212; color: #e8e8e8; line-height: 1.6; }
+  header { background: #f97316; color: #fff; padding: 28px 20px; }
+  header h1 { margin: 0; font-size: 28px; }
+  header p { margin: 6px 0 0; opacity: .92; }
+  nav { background: #1e1e1e; padding: 12px 20px; position: sticky; top: 0; border-bottom: 1px solid #333; }
+  nav a { color: #fb923c; margin: 0 16px 6px 0; text-decoration: none; font-weight: 600; display: inline-block; }
+  nav a:hover { text-decoration: underline; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; }
+  section { margin-bottom: 36px; scroll-margin-top: 90px; }
+  h2 { color: #fb923c; border-bottom: 1px solid #333; padding-bottom: 6px; }
+  h3 { color: #fdba74; }
+  code { background: #262626; padding: 2px 6px; border-radius: 4px; font-size: .92em; word-break: break-all; }
+  pre { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  th, td { border: 1px solid #333; padding: 8px 10px; text-align: left; }
+  th { background: #1e1e1e; color: #fdba74; }
+  .card { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  .card b { color: #fdba74; }
+  a { color: #fb923c; }
+  footer { text-align: center; color: #888; padding: 24px; border-top: 1px solid #333; }
+  @media (max-width: 600px) { header h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Troço Rádios Py — Documentazione</h1>
+  <p>Guida al pannello leggero per web radio: installazione, stazioni, media, playlist, trasmissione in diretta, pagine pubbliche e risoluzione dei problemi.</p>
+</header>
+<nav>
+  <a href="#visao-geral">Panoramica</a>
+  <a href="#instalacao">Installazione</a>
+  <a href="#primeiros-passos">Primi passi</a>
+  <a href="#estacoes">Stazioni</a>
+  <a href="#midia">Media</a>
+  <a href="#playlists">Playlist</a>
+  <a href="#ao-vivo">Trasmissione in diretta</a>
+  <a href="#paginas-publicas">Pagine pubbliche</a>
+  <a href="#podcasts">Podcast</a>
+  <a href="#pedidos">Richieste di brani</a>
+  <a href="#relatorios">Report</a>
+  <a href="#usuarios">Utenti</a>
+  <a href="#backup">Backup</a>
+  <a href="#atualizacoes">Aggiornamenti</a>
+  <a href="#solucao-de-problemas">Risoluzione dei problemi</a>
+  <a href="#api">API</a>
+</nav>
+<main>
+
+<section id="visao-geral">
+  <h2>Panoramica</h2>
+  <p><b>Troço Rádios Py</b> è un pannello leggero per web radio costruito con <b>Python + SQLite</b>. Non usa Docker, MariaDB né Redis: è un unico programma con un database su file, progettato per funzionare su una piccola VPS — <b>1 CPU e 300 MB di RAM</b> gestiscono comodamente una stazione. Per più stazioni o più margine, 512 MB o 1 GB di RAM sono più confortevoli.</p>
+  <p>Dal pannello crei stazioni, carichi musica, costruisci playlist e programmazioni, vai in diretta con i DJ, pubblichi la pagina per gli ascoltatori e segui i report di ascolto — tutto dal browser.</p>
+  <ul>
+    <li><b>20 lingue</b> (le stesse dell'AzuraCast ufficiale), con ogni testo tradotto. Cambia lingua dal selettore nella schermata di accesso o nella preferenza del tuo profilo.</li>
+    <li><b>AutoDJ</b> con playlist in rotazione, programmate e una volta all'ora, jingle e annunci vocali dell'ora.</li>
+    <li><b>Trasmissione in diretta</b> con un encoder (BUTT, Mixxx, ecc.) o con WebDJ direttamente nel browser.</li>
+    <li><b>Pagine pubbliche</b> con player, cronologia, richieste di brani, podcast, programmazione e contenuti on demand.</li>
+    <li>Mount <b>MP3/AAC</b>, <b>HLS</b> e <b>relay remoti</b>.</li>
+  </ul>
+  <div class="card"><b>Beta:</b> testa prima di mettere in produzione le stazioni dei clienti e conserva i backup. Troço Rádios Py è un progetto open source indipendente (licenza AGPL-3.0) — <b>non è l'AzuraCast ufficiale</b> e non è affiliato a esso. L'interfaccia ti sembrerà familiare se hai usato quella ufficiale, ma il motore sotto è diverso e molto più leggero.</div>
+  <h3>Porte utilizzate</h3>
+  <table>
+    <tr><th>Porta</th><th>Uso</th></tr>
+    <tr><td><code>8000</code></td><td>Pannello, pagine pubbliche e stream HTTP</td></tr>
+    <tr><td><code>8001</code> in su</td><td>Encoder/DJ in diretta — una porta per stazione (la prima usa la 8001, la seconda la 8002 e così via)</td></tr>
+    <tr><td><code>2022</code></td><td>SFTP per caricare i media</td></tr>
+  </table>
+  <p>Queste porte devono essere aperte nel firewall della VPS (e nel firewall esterno del tuo provider, se presente) affinché il pannello si carichi, i DJ si connettano e SFTP funzioni.</p>
+</section>
+
+<section id="instalacao">
+  <h2>Installazione</h2>
+  <p>L'installazione è un <b>unico comando</b> su un server <b>Ubuntu o Debian</b>, come root:</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>L'installatore prepara il sistema (Python, FFmpeg e tutto il necessario), installa il pannello in <code>/opt/troco-radios-py</code>, crea il servizio <code>troco-radios</code> (che si avvia automaticamente all'accensione del server) e alla fine mostra l'indirizzo di accesso.</p>
+  <h3>Primo accesso: schermata di configurazione</h3>
+  <p>Non esiste un account né una password predefiniti. La prima volta che apri l'indirizzo del pannello nel browser, compare la <b>schermata di configurazione</b> (<code>/setup</code>), proprio come nell'AzuraCast ufficiale:</p>
+  <ol>
+    <li>Scegli la tua <b>lingua</b> nel selettore nell'angolo della schermata, se vuoi.</li>
+    <li>Crea il tuo <b>account amministratore</b>: il tuo nome, la tua e-mail e una password tua (almeno 8 caratteri).</li>
+    <li>Compila i dati della tua <b>prima stazione</b>: nome, descrizione (facoltativa) e fuso orario.</li>
+    <li>Fai clic su <b>Crea account e stazione</b>. Arrivi alla schermata di accesso e accedi con l'e-mail e la password appena create.</li>
+  </ol>
+  <div class="card"><b>Importante:</b> fai questo primo accesso subito dopo l'installazione. Finché qualcuno non crea l'account amministratore, chiunque apra l'indirizzo vedrà la schermata di configurazione.</div>
+  <h3>HTTPS</h3>
+  <p>Il pannello stesso risponde in HTTP sulla porta 8000. Per esporlo su internet con un bell'indirizzo e il lucchetto, metti davanti un <b>reverse proxy</b> (Caddy o Nginx) o un <b>tunnel Cloudflare</b>. Il pannello ha il supporto integrato al tunnel Cloudflare, <b>disattivato per impostazione predefinita</b>: si attiva solo se lo abiliti con <code>ENABLE_TUNNEL=1</code> nella configurazione e fornisci il token del tuo tunnel.</p>
+  <p>Ricorda che l'<b>encoder del DJ</b> (porta 8001 in su) e <b>SFTP</b> (2022) si connettono direttamente all'IP del server — non passano dal tunnel né dal proxy del pannello.</p>
+</section>
+
+<section id="primeiros-passos">
+  <h2>Primi passi</h2>
+  <p>Dopo l'accesso, la strada più breve per sentire suonare la tua stazione è:</p>
+  <ol>
+    <li><b>Controlla la stazione</b> creata durante la configurazione (nome, fuso orario e descrizione) in <b>Modifica impostazioni stazione</b>. Per creare un'altra stazione, usa <b>Amministrazione → Stazioni → Aggiungi stazione</b>.</li>
+    <li><b>Carica la tua musica</b> in <b>Media</b> (trascina e rilascia i file) o tramite <b>SFTP</b> sulla porta 2022 se i file sono tanti.</li>
+    <li><b>Crea una playlist</b> in <b>Playlist</b>, aggiungi i brani e lasciala attiva. La playlist è ciò che alimenta l'AutoDJ.</li>
+    <li><b>Controlla la coda</b> nella panoramica della stazione: “In onda ora” e “A seguire” mostrano cosa sta andando in onda. Usa <b>Salta brano</b> se necessario.</li>
+    <li><b>Condividi la pagina pubblica</b> (<code>/public/STATION-NAME</code>) con i tuoi ascoltatori, oppure copia il link diretto dello stream dai mount della stazione.</li>
+  </ol>
+  <div class="card"><b>Consiglio:</b> inizia con una playlist predefinita contenente la tua musica principale. In seguito, con calma, aggiungi jingle, annunci dell'ora e playlist programmate per i tuoi programmi.</div>
+</section>
+
+<section id="estacoes">
+  <h2>Stazioni</h2>
+  <p>Ogni emittente radiofonica è una <b>stazione</b>, con i propri media, playlist, DJ, pagina pubblica e report. Un singolo pannello può ospitare più stazioni, ciascuna con la propria porta DJ (8001, 8002, ...).</p>
+  <ul>
+    <li><b>Nome e nome breve:</b> il nome appare nel pannello e nella pagina pubblica; il nome breve diventa l'indirizzo (<code>/public/my-radio</code>) e il percorso dello stream. Evita di cambiare il nome breve dopo aver condiviso i link.</li>
+    <li><b>Fuso orario:</b> scegli il fuso orario della stazione dall'elenco (lo stesso dell'AzuraCast ufficiale). Playlist programmate, orari dei DJ e report usano questo fuso orario.</li>
+    <li><b>Descrizione e genere:</b> mostrati nella pagina pubblica e utili nelle directory radiofoniche.</li>
+    <li><b>Mount:</b> i punti di trasmissione della stazione (MP3/AAC a diversi bitrate) si trovano nell'area di trasmissione della stazione. Da lì vengono i link dello stream per siti web, app e portali.</li>
+    <li><b>HLS:</b> lo streaming HLS può essere abilitato per stazione, per player e app che preferiscono quel formato.</li>
+    <li><b>Relay remoti:</b> puoi ritrasmettere lo stream di un'altra stazione/server come sorgente della stazione.</li>
+    <li><b>Immagine:</b> sfondo e grafica predefinita (logo) per la pagina pubblica. I brani senza copertina usano questa grafica; senza grafica della stazione, viene usata quella del pannello.</li>
+  </ul>
+  <div class="card"><b>Risparmio di CPU:</b> crossfade, AutoCue e ReplayGain sono <b>disattivati</b> in questo pannello di proposito, così la stazione gira leggera su una piccola VPS. Le transizioni tra i brani sono pulite e dirette.</div>
+</section>
+
+<section id="midia">
+  <h2>Media (musica e file)</h2>
+  <p><b>Media</b> contiene i file audio della stazione, organizzati in cartelle.</p>
+  <h3>Caricamento tramite il pannello</h3>
+  <ol>
+    <li>Apri la stazione e vai in <b>Media</b>.</li>
+    <li>Trascina i file sulla schermata, oppure fai clic su carica e scegli i file.</li>
+    <li>Aspetta che il caricamento finisca. Titolo, artista e copertina incorporati nel file vengono letti automaticamente.</li>
+  </ol>
+  <h3>Caricamento tramite SFTP (molti file)</h3>
+  <p>Per caricare un'intera libreria, usa un programma SFTP (FileZilla, WinSCP, ecc.):</p>
+  <table>
+    <tr><th>Campo</th><th>Valore</th></tr>
+    <tr><td>Server</td><td>IP o indirizzo della VPS</td></tr>
+    <tr><td>Porta</td><td><code>2022</code></td></tr>
+    <tr><td>Nome utente e password</td><td>L'account SFTP creato nel pannello per la stazione</td></tr>
+  </table>
+  <p>Carica i file nella cartella della stazione, poi controllali in <b>Media</b> nel pannello. Non dimenticare di aprire la porta 2022 nel firewall.</p>
+  <ul>
+    <li><b>Cartelle:</b> crea cartelle per restare organizzato (ad esempio “Anni 80”, “Jingle”) e aggiungi un'intera cartella a una playlist in una volta sola.</li>
+    <li><b>Modifica:</b> titolo, artista, album, copertina e le playlist di ciascun brano possono essere regolati nel pannello.</li>
+    <li><b>Copertina:</b> arriva incorporata nel file; puoi sostituirla nella schermata del brano. Senza copertina, viene mostrata la grafica della stazione.</li>
+  </ul>
+</section>
+
+<section id="playlists">
+  <h2>Playlist e programmazione</h2>
+  <p>Le <b>playlist</b> dicono all'AutoDJ cosa riprodurre. In <b>Playlist</b> crei e modifichi ciascuna di esse:</p>
+  <ul>
+    <li><b>Rotazione (predefinita):</b> suona sempre; è la base della programmazione musicale.</li>
+    <li><b>Programmata:</b> suona solo nei giorni e negli orari segnati (nel fuso orario della stazione) — programmi, notizie, funzioni religiose, ecc.</li>
+    <li><b>Una volta all'ora:</b> entra a un minuto fisso di ogni ora — ideale per sigle della stazione e pubblicità.</li>
+    <li><b>Richieste:</b> la playlist da cui gli ascoltatori possono richiedere brani nella pagina pubblica.</li>
+    <li><b>Jingle:</b> brevi clip audio che suonano tra un brano e l'altro, con la frequenza che configuri.</li>
+    <li><b>Annuncio vocale dell'ora:</b> il pannello annuncia l'ora attuale con una voce tra un brano e l'altro, così non devi registrare 24 file.</li>
+  </ul>
+  <h3>Ordine e ripetizione</h3>
+  <ul>
+    <li><b>Casuale:</b> mescola i brani. <b>Sequenziale:</b> riproduce nell'ordine dell'elenco — ottimo per programmi registrati in parti numerate.</li>
+    <li><b>Evita duplicati:</b> quando è attivo, l'AutoDJ evita di ripetere lo stesso brano (e lo stesso artista) uno dopo l'altro.</li>
+    <li><b>Peso:</b> una playlist con peso maggiore compare più spesso nella rotazione.</li>
+  </ul>
+  <h3>Coda e “a seguire”</h3>
+  <p>Nella panoramica della stazione puoi vedere cosa è <b>in onda ora</b>, la <b>coda</b> dei prossimi brani e il pulsante <b>Salta brano</b>. Le modifiche alle playlist si applicano ai prossimi brani in coda; quello già in riproduzione non viene interrotto.</p>
+  <div class="card"><b>Programma in onda:</b> evita di modificare le playlist, svuotare la coda o riavviare la trasmissione mentre un programma è in diretta o ci sono ascoltatori connessi. Fai le tue regolazioni prima e lascia scorrere la coda.</div>
+</section>
+
+<section id="ao-vivo">
+  <h2>Trasmissione in diretta (DJ ed encoder)</h2>
+  <p>Perché un DJ vada in diretta, crea prima il suo account in <b>Account streamer/DJ</b> all'interno della stazione, con nome utente e password propri. Quando il DJ si connette, prende il controllo della trasmissione e l'AutoDJ si mette in pausa; quando si disconnette, l'AutoDJ riprende da solo.</p>
+  <h3>Andare in diretta con un encoder (BUTT, Mixxx, ecc.)</h3>
+  <p>Nel tuo software di trasmissione, configura un server <b>Icecast</b> (è accettato anche Shoutcast) in questo modo:</p>
+  <table>
+    <tr><th>Campo</th><th>Valore</th></tr>
+    <tr><td>Server / indirizzo</td><td>IP della VPS (non l'indirizzo del pannello o del tunnel)</td></tr>
+    <tr><td>Porta</td><td>La porta DJ della stazione: <code>8001</code> per la prima stazione, <code>8002</code> per la seconda e così via</td></tr>
+    <tr><td>Punto di mount</td><td><code>/</code> (solo la barra)</td></tr>
+    <tr><td>Nome utente</td><td>Nome utente dell'account DJ creato nel pannello</td></tr>
+    <tr><td>Password</td><td>Password dell'account DJ</td></tr>
+    <tr><td>Formato</td><td>MP3 o AAC, al bitrate che preferisci (ad esempio MP3 128 kbps)</td></tr>
+  </table>
+  <ol>
+    <li>Crea l'account DJ nel pannello e annota nome utente e password.</li>
+    <li>In BUTT, aggiungi il server con i dati della tabella qui sopra e salva.</li>
+    <li>Fai clic su connetti/play. Il pannello mostra il DJ in diretta sulla stazione.</li>
+    <li>Per finire, disconnettiti nell'encoder; l'AutoDJ riprende la programmazione.</li>
+  </ol>
+  <h3>WebDJ (nel browser)</h3>
+  <p>Nessuna installazione necessaria: apri il <b>WebDJ</b> della stazione dal pannello, accedi con nome utente e password del DJ, consenti il microfono e trasmetti direttamente dal browser. Ottimo per interventi rapidi e test.</p>
+  <ul>
+    <li><b>Orario del DJ:</b> puoi limitare ogni DJ ai propri giorni e orari.</li>
+    <li><b>Registrazione:</b> la stazione può registrare le trasmissioni in diretta da scaricare in seguito.</li>
+    <li><b>Disconnettere un DJ in diretta:</b> dal pannello puoi disconnettere il DJ collegato se necessario.</li>
+  </ul>
+  <div class="card"><b>Il DJ non riesce a connettersi?</b> Controlla, in quest'ordine: porta corretta della stazione (8001, 8002...), mount impostato solo su <code>/</code>, nome utente e password dell'account DJ (non quelli del pannello) e porta aperta nel firewall della VPS. Vedi anche <a href="#solucao-de-problemas">Risoluzione dei problemi</a>.</div>
+</section>
+
+<section id="paginas-publicas">
+  <h2>Pagine pubbliche</h2>
+  <p>La pagina pubblica è la vetrina della stazione per gli ascoltatori, all'indirizzo <code>/public/STATION-NAME</code>:</p>
+  <ul>
+    <li><b>Player</b> con copertina, “in onda ora” e “a seguire”.</li>
+    <li><b>Cronologia</b> dei brani riprodotti più di recente.</li>
+    <li><b>Richieste di brani</b> (se abilitate sulla stazione).</li>
+    <li><b>Programmazione</b> degli orari, dalle playlist programmate e dai DJ.</li>
+    <li><b>Podcast</b> e <b>on demand</b> (file da ascoltare in qualsiasi momento), se abilitati.</li>
+    <li><b>Player incorporato</b> da mettere sul sito della stazione, più playlist <code>.pls</code>/<code>.m3u</code> da aprire in altri player.</li>
+  </ul>
+  <p>Le pagine pubbliche seguono automaticamente la lingua del visitatore. Sfondo e logo provengono dalle impostazioni grafiche della stazione.</p>
+</section>
+
+<section id="podcasts">
+  <h2>Podcast</h2>
+  <p>In <b>Podcast</b>, all'interno della stazione, crei programmi e pubblichi episodi con titolo, descrizione e copertina. Gli episodi appaiono nella pagina pubblica della stazione affinché gli ascoltatori li riproducano in qualsiasi momento, separatamente dalla trasmissione in diretta.</p>
+  <ul>
+    <li>Crea il podcast (nome, descrizione, copertina) e aggiungi gli episodi caricando i file audio.</li>
+    <li>Le registrazioni dei programmi in diretta possono diventare episodi in seguito.</li>
+  </ul>
+</section>
+
+<section id="pedidos">
+  <h2>Richieste di brani</h2>
+  <p>Con le richieste abilitate sulla stazione, gli ascoltatori richiedono un brano dalla pagina pubblica e questo entra nella coda dell'AutoDJ.</p>
+  <ul>
+    <li>Abilita le richieste nelle impostazioni della stazione e scegli da quali playlist gli ascoltatori possono richiedere.</li>
+    <li>Esiste un intervallo minimo tra le richieste dello stesso ascoltatore, così nessuno monopolizza la coda.</li>
+    <li>Una richiesta non interrompe un DJ in diretta: aspetta che l'AutoDJ torni.</li>
+  </ul>
+</section>
+
+<section id="relatorios">
+  <h2>Report e ascoltatori</h2>
+  <p>In <b>Report</b> segui l'ascolto della stazione: ascoltatori nel tempo, sessioni, brani più riprodotti e da dove vengono gli ascoltatori (<b>paese e città</b>, tramite la ricerca pubblica della posizione dell'IP — nessun database esterno da installare).</p>
+  <ul>
+    <li>La panoramica della stazione mostra gli ascoltatori connessi in questo momento, per mount.</li>
+    <li>I grafici usano i dati reali raccolti dal pannello; una stazione appena creata inizia con grafici vuoti, ed è normale.</li>
+  </ul>
+</section>
+
+<section id="usuarios">
+  <h2>Utenti, ruoli e permessi</h2>
+  <p>In <b>Amministrazione → Utenti</b> crei account per la tua squadra e per i clienti, ciascuno con la propria e-mail e password.</p>
+  <ul>
+    <li><b>Ruoli:</b> insiemi di permessi riutilizzabili — ad esempio, un ruolo “Cliente” che gestisce solo la propria stazione: i suoi media, playlist, DJ e report, senza vedere altre stazioni né l'amministrazione del server.</li>
+    <li><b>Amministratore:</b> accesso completo, compresa la creazione di stazioni e utenti. Tienilo per te.</li>
+    <li><b>Lingua e fuso orario del profilo:</b> ogni utente può scegliere la lingua del pannello (tra le 20) e le proprie preferenze.</li>
+    <li><b>Chiavi API:</b> per integrazioni (sito web, app, automazioni) senza usare la password dell'account. Vedi <a href="#api">API</a>.</li>
+    <li><b>Webhook:</b> notifiche automatiche ad altri sistemi quando succede qualcosa sulla stazione (cambio di brano, DJ che va in diretta, ecc.).</li>
+  </ul>
+  <div class="card"><b>Sicurezza:</b> non condividere mai l'account amministratore. Per ogni cliente o DJ, crea un account proprio con il ruolo giusto. La password del DJ è separata dalla password del pannello.</div>
+</section>
+
+<section id="backup">
+  <h2>Backup e ripristino</h2>
+  <p>In <b>Amministrazione → Backup</b> generi un file di backup con il database e i media delle stazioni, e lo ripristini quando necessario. Il formato è <b>compatibile con il backup di AzuraCast</b>, il che rende facile migrare una stazione dal pannello ufficiale a questo (e viceversa, se mai volessi).</p>
+  <ol>
+    <li><b>Creare:</b> genera il backup dal pannello e scarica il file. Conservalo fuori dal server (il tuo computer, cloud storage, un altro disco).</li>
+    <li><b>Ripristinare:</b> carica il file di backup tramite il pannello e aspetta che il processo finisca prima di toccare le stazioni.</li>
+    <li><b>Routine:</b> fai un backup prima di aggiornare il pannello, prima di grandi cambiamenti e regolarmente, in base a quanto è attiva la stazione.</li>
+  </ol>
+  <div class="card"><b>Attenzione:</b> un backup conservato solo dentro la stessa VPS non ti protegge se il server va perso. Scarica una copia altrove.</div>
+</section>
+
+<section id="atualizacoes">
+  <h2>Aggiornamenti</h2>
+  <p>Per aggiornare il pannello, esegui di nuovo lo <b>stesso comando di installazione</b>:</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>L'installatore rileva l'installazione esistente, aggiorna solo il codice e <b>preserva i tuoi dati e le tue impostazioni</b> (stazioni, media, utenti e file di configurazione). Poi riavvia il servizio e controlla che il pannello sia ripartito.</p>
+  <ul>
+    <li>Fai prima un <b>backup</b>, per sicurezza.</li>
+    <li>Aggiorna in un momento di basso ascolto: la trasmissione si riavvia durante il processo.</li>
+    <li>Controlla la versione nel piè di pagina del pannello dopo l'aggiornamento.</li>
+  </ul>
+</section>
+
+<section id="solucao-de-problemas">
+  <h2>Risoluzione dei problemi</h2>
+  <div class="card"><b>La stazione non suona / resta in silenzio:</b> controlla che la stazione sia attiva, che ci sia musica in <b>Media</b> e che almeno una <b>playlist attiva</b> abbia brani. Guarda la coda nella panoramica della stazione: senza una playlist attiva, l'AutoDJ non ha nulla da riprodurre. Se un DJ si è disconnesso e il silenzio continua, aspetta qualche secondo che l'AutoDJ riprenda oppure salta il brano dal pannello.</div>
+  <div class="card"><b>Il DJ/encoder non riesce a connettersi:</b> controlla l'IP del server (non usare l'indirizzo del pannello tramite tunnel/proxy), la <b>porta della stazione</b> (8001 per la prima stazione, 8002 per la seconda...), il mount impostato solo su <code>/</code> e nome utente/password dell'<b>account DJ</b>. Conferma anche che l'account DJ sia attivo e dentro il suo orario consentito, se ne ha uno.</div>
+  <div class="card"><b>Porta chiusa / firewall:</b> pannello (8000), DJ (8001 in su) e SFTP (2022) devono essere aperti nel firewall del sistema <b>e</b> nel firewall del provider VPS, se presente. Sintomo classico: il pannello si carica, ma BUTT resta “in connessione” per sempre — quasi sempre è la porta DJ chiusa dal provider.</div>
+  <div class="card"><b>Ho dimenticato la password:</b> se un altro amministratore ha accesso, può reimpostare la tua password in <b>Amministrazione → Utenti</b>. Le password dei DJ si cambiano sull'account DJ, all'interno della stazione. Conserva la password di amministratore in un luogo sicuro: senza di essa e senza un altro amministratore, il recupero va fatto sul server, con accesso root alla VPS.</div>
+  <div class="card"><b>Stream in ritardo rispetto alla diretta:</b> un ritardo di pochi secondi (a volte decine di secondi) è normale nella web radio, a causa del buffering del player e di HLS. Per il monitoraggio in studio/palco, non ascoltare tramite lo stream: usa il suono diretto dal mixer/encoder.</div>
+  <div class="card"><b>Il player pubblico non ha audio:</b> il browser consente l'audio solo dopo un tocco/clic su play. Se va in silenzio dopo un programma in diretta, metti in pausa e premi di nuovo play così il player si riconnette allo stream.</div>
+  <div class="card"><b>La copertina del brano non appare:</b> la copertina arriva incorporata nel file. Ricarica il brano con la copertina o sostituisci la copertina nella schermata del brano. Senza copertina, viene usata la grafica della stazione.</div>
+  <div class="card"><b>Il pannello non si carica:</b> controlla che il servizio sia in esecuzione sulla VPS (<code>systemctl status troco-radios</code>) e guarda i log (<code>journalctl -u troco-radios -f</code>). Se usi un tunnel/proxy, prova anche l'accesso diretto tramite l'IP sulla porta 8000 per distinguere un problema del pannello da uno del tunnel.</div>
+</section>
+
+<section id="api">
+  <h2>API (per sviluppatori)</h2>
+  <p>Il pannello ha un'API per integrare siti web, app e automazioni: in onda ora, cronologia, richieste, stazioni e amministrazione. La documentazione interattiva (Swagger) si trova su <a href="/api/docs">/api/docs</a> nel tuo pannello.</p>
+  <ul>
+    <li>Crea una <b>chiave API</b> nel tuo profilo e usala nelle tue chiamate al posto della password dell'account.</li>
+    <li>Gli indirizzi pubblici della stazione (player, stream, “in onda ora”) ti permettono di costruire il tuo sito web e la tua app senza accesso.</li>
+    <li>I <b>webhook</b> avvisano il tuo sistema quando cambia il brano o un DJ va in diretta/se ne va.</li>
+  </ul>
+</section>
+
+</main>
+<footer>Troço Rádios Py · pannello leggero per web radio · open source (AGPL-3.0), beta · non è l'AzuraCast ufficiale</footer>
+</body>
+</html>

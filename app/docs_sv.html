@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troço Rádios Py — Dokumentation</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #121212; color: #e8e8e8; line-height: 1.6; }
+  header { background: #f97316; color: #fff; padding: 28px 20px; }
+  header h1 { margin: 0; font-size: 28px; }
+  header p { margin: 6px 0 0; opacity: .92; }
+  nav { background: #1e1e1e; padding: 12px 20px; position: sticky; top: 0; border-bottom: 1px solid #333; }
+  nav a { color: #fb923c; margin: 0 16px 6px 0; text-decoration: none; font-weight: 600; display: inline-block; }
+  nav a:hover { text-decoration: underline; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; }
+  section { margin-bottom: 36px; scroll-margin-top: 90px; }
+  h2 { color: #fb923c; border-bottom: 1px solid #333; padding-bottom: 6px; }
+  h3 { color: #fdba74; }
+  code { background: #262626; padding: 2px 6px; border-radius: 4px; font-size: .92em; word-break: break-all; }
+  pre { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  th, td { border: 1px solid #333; padding: 8px 10px; text-align: left; }
+  th { background: #1e1e1e; color: #fdba74; }
+  .card { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  .card b { color: #fdba74; }
+  a { color: #fb923c; }
+  footer { text-align: center; color: #888; padding: 24px; border-top: 1px solid #333; }
+  @media (max-width: 600px) { header h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Troço Rádios Py — Dokumentation</h1>
+  <p>Guide till den lättviktiga webbradiopanelen: installation, stationer, media, spellistor, livesändning, offentliga sidor och felsökning.</p>
+</header>
+<nav>
+  <a href="#visao-geral">Översikt</a>
+  <a href="#instalacao">Installation</a>
+  <a href="#primeiros-passos">Komma igång</a>
+  <a href="#estacoes">Stationer</a>
+  <a href="#midia">Media</a>
+  <a href="#playlists">Spellistor</a>
+  <a href="#ao-vivo">Livesändning</a>
+  <a href="#paginas-publicas">Offentliga sidor</a>
+  <a href="#podcasts">Poddar</a>
+  <a href="#pedidos">Låtönskningar</a>
+  <a href="#relatorios">Rapporter</a>
+  <a href="#usuarios">Användare</a>
+  <a href="#backup">Säkerhetskopiering</a>
+  <a href="#atualizacoes">Uppdateringar</a>
+  <a href="#solucao-de-problemas">Felsökning</a>
+  <a href="#api">API</a>
+</nav>
+<main>
+
+<section id="visao-geral">
+  <h2>Översikt</h2>
+  <p><b>Troço Rádios Py</b> är en lättviktig webbradiopanel byggd med <b>Python + SQLite</b>. Den använder varken Docker, MariaDB eller Redis: det är ett enda program med en filbaserad databas, utformat för att köras på en liten VPS — <b>1 CPU och 300 MB RAM</b> räcker bekvämt för en station. För flera stationer eller mer marginal är 512 MB till 1 GB RAM bekvämare.</p>
+  <p>Från panelen skapar du stationer, laddar upp musik, bygger spellistor och scheman, sänder live med DJ:ar, publicerar lyssnarsidan och följer publikrapporter — allt från webbläsaren.</p>
+  <ul>
+    <li><b>20 språk</b> (samma som officiella AzuraCast), med all text översatt. Byt språk i väljaren på inloggningsskärmen eller i din profilinställning.</li>
+    <li><b>AutoDJ</b> med rotation, schemalagda spellistor och spellistor en gång i timmen, jinglar och talade tidsannonseringar.</li>
+    <li><b>Livesändning</b> med en encoder (BUTT, Mixxx osv.) eller WebDJ direkt i webbläsaren.</li>
+    <li><b>Offentliga sidor</b> med spelare, historik, låtönskningar, poddar, schema och on demand.</li>
+    <li><b>MP3/AAC</b>-mounts, <b>HLS</b> och <b>fjärrreläer</b>.</li>
+  </ul>
+  <div class="card"><b>Beta:</b> testa innan du sätter klientstationer i produktion och behåll säkerhetskopior. Troço Rádios Py är ett oberoende projekt med öppen källkod (licens AGPL-3.0) — det är <b>inte officiella AzuraCast</b> och är inte anslutet till det. Gränssnittet kommer att kännas bekant om du har använt det officiella, men motorn under ytan är annorlunda och mycket lättare.</div>
+  <h3>Portar som används</h3>
+  <table>
+    <tr><th>Port</th><th>Användning</th></tr>
+    <tr><td><code>8000</code></td><td>Panel, offentliga sidor och HTTP-strömmar</td></tr>
+    <tr><td><code>8001</code> och uppåt</td><td>Live-encoder/DJ — en port per station (den första använder 8001, den andra 8002, och så vidare)</td></tr>
+    <tr><td><code>2022</code></td><td>SFTP för uppladdning av media</td></tr>
+  </table>
+  <p>Dessa portar måste vara öppna i VPS:ens brandvägg (och i din leverantörs externa brandvägg, om det finns en) för att panelen ska laddas, DJ:ar ska kunna ansluta och SFTP ska fungera.</p>
+</section>
+
+<section id="instalacao">
+  <h2>Installation</h2>
+  <p>Installationen är <b>ett enda kommando</b> på en <b>Ubuntu- eller Debian</b>-server, som root:</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>Installationsprogrammet förbereder systemet (Python, FFmpeg och allt annat som behövs), installerar panelen till <code>/opt/troco-radios-py</code>, skapar tjänsten <code>troco-radios</code> (som startar automatiskt när servern startar) och skriver ut åtkomstadressen i slutet.</p>
+  <h3>Första åtkomsten: installationsskärmen</h3>
+  <p>Det finns inget standardkonto eller standardlösenord. Första gången du öppnar paneladressen i webbläsaren får du <b>installationsskärmen</b> (<code>/setup</code>), precis som i officiella AzuraCast:</p>
+  <ol>
+    <li>Välj ditt <b>språk</b> i väljaren i skärmens hörn, om du vill.</li>
+    <li>Skapa ditt <b>administratörskonto</b>: ditt namn, din e-post och ett eget lösenord (minst 8 tecken).</li>
+    <li>Fyll i din <b>första station</b>: namn, beskrivning (valfritt) och tidszon.</li>
+    <li>Klicka på <b>Skapa konto och station</b>. Du hamnar på inloggningsskärmen och loggar in med e-postadressen och lösenordet du just skapade.</li>
+  </ol>
+  <div class="card"><b>Viktigt:</b> gör denna första åtkomst direkt efter installationen. Tills någon skapar administratörskontot ser alla som öppnar adressen installationsskärmen.</div>
+  <h3>HTTPS</h3>
+  <p>Själva panelen svarar via HTTP på port 8000. För att exponera den på internet med en fin adress och ett hänglås, sätt en <b>reverse proxy</b> (Caddy eller Nginx) eller en <b>Cloudflare-tunnel</b> framför den. Panelen har inbyggt stöd för Cloudflare-tunnel, <b>inaktiverat som standard</b>: det slås bara på om du aktiverar det med <code>ENABLE_TUNNEL=1</code> i konfigurationen och anger din tunneltoken.</p>
+  <p>Kom ihåg att <b>DJ-encodern</b> (port 8001 och uppåt) och <b>SFTP</b> (2022) ansluter direkt till serverns IP — de går inte genom tunneln eller panelens proxy.</p>
+</section>
+
+<section id="primeiros-passos">
+  <h2>Komma igång</h2>
+  <p>Efter inloggning är den kortaste vägen till att höra din station spela:</p>
+  <ol>
+    <li><b>Kontrollera stationen</b> som skapades under installationen (namn, tidszon och beskrivning) under <b>Redigera stationsinställningar</b>. För att skapa en annan station, använd <b>Administration → Stationer → Lägg till station</b>.</li>
+    <li><b>Ladda upp din musik</b> under <b>Media</b> (dra och släpp filerna) eller via <b>SFTP</b> på port 2022 om det är många filer.</li>
+    <li><b>Skapa en spellista</b> under <b>Spellistor</b>, lägg till låtarna och lämna den aktiverad. Spellistan är det som matar AutoDJ:n.</li>
+    <li><b>Kontrollera kön</b> på stationens översikt: ”Spelas nu” och ”Näst på tur” visar vad som sänds. Använd <b>Hoppa över låt</b> vid behov.</li>
+    <li><b>Dela den offentliga sidan</b> (<code>/public/STATION-NAME</code>) med dina lyssnare, eller kopiera den direkta strömlänken från stationens mounts.</li>
+  </ol>
+  <div class="card"><b>Tips:</b> börja med en standardspellista med din huvudsakliga musik. Lägg senare, i din egen takt, till jinglar, tidsannonseringar och schemalagda spellistor för dina program.</div>
+</section>
+
+<section id="estacoes">
+  <h2>Stationer</h2>
+  <p>Varje radiostation är en <b>station</b>, med sin egen media, sina spellistor, DJ:ar, offentliga sida och rapporter. En enda panel kan vara värd för flera stationer, var och en med sin egen DJ-port (8001, 8002, ...).</p>
+  <ul>
+    <li><b>Namn och kortnamn:</b> namnet visas i panelen och på den offentliga sidan; kortnamnet blir adressen (<code>/public/my-radio</code>) och strömvägen. Undvik att ändra kortnamnet efter att du har delat länkar.</li>
+    <li><b>Tidszon:</b> välj stationens tidszon i listan (samma som officiella AzuraCast). Schemalagda spellistor, DJ-scheman och rapporter använder denna tidszon.</li>
+    <li><b>Beskrivning och genre:</b> visas på den offentliga sidan och är till hjälp i radiokataloger.</li>
+    <li><b>Mounts:</b> stationens sändningspunkter (MP3/AAC med olika bithastigheter) finns i stationens sändningsområde. Det är därifrån strömlänkarna för webbplatser, appar och portaler kommer.</li>
+    <li><b>HLS:</b> HLS-strömning kan aktiveras per station, för spelare och appar som föredrar det formatet.</li>
+    <li><b>Fjärrreläer:</b> du kan återutsända en annan stations/servers ström som stationskälla.</li>
+    <li><b>Varumärke:</b> bakgrund och standardbild (logotyp) för den offentliga sidan. Låtar utan omslagsbild använder denna bild; utan stationsbild används panelens bild.</li>
+  </ul>
+  <div class="card"><b>CPU-besparing:</b> crossfade, AutoCue och ReplayGain är <b>inaktiverade</b> i denna panel med avsikt, så att stationen körs lätt på en liten VPS. Låtövergångarna är rena och direkta.</div>
+</section>
+
+<section id="midia">
+  <h2>Media (musik och filer)</h2>
+  <p><b>Media</b> innehåller stationens ljudfiler, organiserade i mappar.</p>
+  <h3>Ladda upp via panelen</h3>
+  <ol>
+    <li>Öppna stationen och gå till <b>Media</b>.</li>
+    <li>Dra filerna till skärmen, eller klicka på ladda upp och välj filerna.</li>
+    <li>Vänta tills uppladdningen är klar. Titel, artist och omslagsbild som är inbäddade i filen läses in automatiskt.</li>
+  </ol>
+  <h3>Ladda upp via SFTP (många filer)</h3>
+  <p>För att ladda upp ett helt bibliotek, använd ett SFTP-program (FileZilla, WinSCP osv.):</p>
+  <table>
+    <tr><th>Fält</th><th>Värde</th></tr>
+    <tr><td>Server</td><td>VPS:ens IP eller adress</td></tr>
+    <tr><td>Port</td><td><code>2022</code></td></tr>
+    <tr><td>Användarnamn och lösenord</td><td>SFTP-kontot som skapats i panelen för stationen</td></tr>
+  </table>
+  <p>Ladda upp filerna till stationsmappen och kontrollera dem sedan under <b>Media</b> i panelen. Glöm inte att öppna port 2022 i brandväggen.</p>
+  <ul>
+    <li><b>Mappar:</b> skapa mappar för att hålla ordning (t.ex. ”80-tal”, ”Jinglar”) och lägg till en hel mapp i en spellista på en gång.</li>
+    <li><b>Redigering:</b> titel, artist, album, omslagsbild och varje låts spellistor kan justeras i panelen.</li>
+    <li><b>Omslagsbild:</b> kommer inbäddad i filen; du kan ersätta den på låtskärmen. Utan omslagsbild visas stationsbilden.</li>
+  </ul>
+</section>
+
+<section id="playlists">
+  <h2>Spellistor och schemaläggning</h2>
+  <p><b>Spellistor</b> talar om för AutoDJ:n vad den ska spela. Under <b>Spellistor</b> skapar och redigerar du var och en:</p>
+  <ul>
+    <li><b>Rotation (standard):</b> spelar hela tiden; det är basen för musikprogrammeringen.</li>
+    <li><b>Schemalagd:</b> spelar bara på markerade dagar och tider (i stationens tidszon) — program, nyheter, gudstjänster osv.</li>
+    <li><b>En gång i timmen:</b> kommer in vid en fast minut varje timme — idealiskt för stations-ID:n och reklam.</li>
+    <li><b>Önskningar:</b> spellistan som lyssnare kan önska låtar från på den offentliga sidan.</li>
+    <li><b>Jinglar:</b> korta ljudklipp som spelas mellan låtar, med den frekvens du konfigurerar.</li>
+    <li><b>Talad tidsannonsering:</b> panelen annonserar den aktuella tiden med en röst mellan låtar, så du behöver inte spela in 24 filer.</li>
+  </ul>
+  <h3>Ordning och upprepning</h3>
+  <ul>
+    <li><b>Blandad:</b> slumpar låtarna. <b>Sekventiell:</b> spelar i listordning — bra för inspelade program i numrerade delar.</li>
+    <li><b>Undvik dubbletter:</b> när detta är på undviker AutoDJ:n att upprepa samma låt (och samma artist) i följd.</li>
+    <li><b>Vikt:</b> en spellista med högre vikt dyker upp oftare i rotationen.</li>
+  </ul>
+  <h3>Kö och ”näst på tur”</h3>
+  <p>På stationens översikt kan du se vad som <b>spelas nu</b>, <b>kön</b> av kommande låtar och knappen <b>Hoppa över låt</b>. Ändringar i spellistor gäller för nästa låtar i kön; den som redan spelas avbryts inte.</p>
+  <div class="card"><b>Program i sändning:</b> undvik att redigera spellistor, rensa kön eller starta om sändningen medan ett program är live eller lyssnare är anslutna. Gör dina justeringar i förväg och låt kön rulla.</div>
+</section>
+
+<section id="ao-vivo">
+  <h2>Livesändning (DJ:ar och encoder)</h2>
+  <p>För att en DJ ska kunna sända live, skapa först deras konto under <b>Streamer/DJ-konton</b> inne i stationen, med deras eget användarnamn och lösenord. När DJ:n ansluter tar de över sändningen och AutoDJ:n pausas; när de kopplar från återupptar AutoDJ:n på egen hand.</p>
+  <h3>Sända live med en encoder (BUTT, Mixxx osv.)</h3>
+  <p>Konfigurera en <b>Icecast</b>-server (Shoutcast accepteras också) i din sändningsprogramvara så här:</p>
+  <table>
+    <tr><th>Fält</th><th>Värde</th></tr>
+    <tr><td>Server / adress</td><td>VPS:ens IP (inte panel- eller tunneladressen)</td></tr>
+    <tr><td>Port</td><td>Stationens DJ-port: <code>8001</code> för den första stationen, <code>8002</code> för den andra, och så vidare</td></tr>
+    <tr><td>Monteringspunkt</td><td><code>/</code> (bara snedstrecket)</td></tr>
+    <tr><td>Användarnamn</td><td>Användarnamnet för DJ-kontot som skapats i panelen</td></tr>
+    <tr><td>Lösenord</td><td>DJ-kontots lösenord</td></tr>
+    <tr><td>Format</td><td>MP3 eller AAC, med din föredragna bithastighet (t.ex. MP3 128 kbps)</td></tr>
+  </table>
+  <ol>
+    <li>Skapa DJ-kontot i panelen och notera användarnamnet och lösenordet.</li>
+    <li>Lägg till servern i BUTT med uppgifterna från tabellen ovan och spara.</li>
+    <li>Klicka på anslut/spela. Panelen visar DJ:n live på stationen.</li>
+    <li>För att avsluta, koppla från i encodern; AutoDJ:n återupptar programmeringen.</li>
+  </ol>
+  <h3>WebDJ (i webbläsaren)</h3>
+  <p>Ingen installation behövs: öppna stationens <b>WebDJ</b> från panelen, logga in med DJ-användarnamnet och lösenordet, tillåt mikrofonen och sänd direkt från webbläsaren. Perfekt för snabba framträdanden och tester.</p>
+  <ul>
+    <li><b>DJ-schema:</b> du kan begränsa varje DJ till deras egna dagar och tider.</li>
+    <li><b>Inspelning:</b> stationen kan spela in livesändningar för nedladdning senare.</li>
+    <li><b>Sparka ut en live-DJ:</b> från panelen kan du koppla från den anslutna DJ:n vid behov.</li>
+  </ul>
+  <div class="card"><b>DJ:n kan inte ansluta?</b> Kontrollera, i denna ordning: korrekt stationsport (8001, 8002...), mount inställd på bara <code>/</code>, DJ-kontots användarnamn och lösenord (inte panelens), och porten öppen i VPS:ens brandvägg. Se även <a href="#solucao-de-problemas">Felsökning</a>.</div>
+</section>
+
+<section id="paginas-publicas">
+  <h2>Offentliga sidor</h2>
+  <p>Den offentliga sidan är stationens skyltfönster för lyssnare, på <code>/public/STATION-NAME</code>:</p>
+  <ul>
+    <li><b>Spelare</b> med omslagsbild, ”spelas nu” och ”näst på tur”.</li>
+    <li><b>Historik</b> över de senast spelade låtarna.</li>
+    <li><b>Låtönskningar</b> (om det är aktiverat på stationen).</li>
+    <li><b>Schema</b> för programmeringen, från schemalagda spellistor och DJ:ar.</li>
+    <li><b>Poddar</b> och <b>on demand</b> (filer att lyssna på när som helst), om det är aktiverat.</li>
+    <li><b>Inbäddad spelare</b> att sätta på stationens webbplats, plus <code>.pls</code>/<code>.m3u</code>-spellistor att öppna i andra spelare.</li>
+  </ul>
+  <p>Offentliga sidor följer automatiskt besökarens språk. Bakgrundsbild och logotyp kommer från stationens varumärkesinställningar.</p>
+</section>
+
+<section id="podcasts">
+  <h2>Poddar</h2>
+  <p>Under <b>Poddar</b>, inne i stationen, skapar du program och publicerar avsnitt med titel, beskrivning och omslagsbild. Avsnitten visas på stationens offentliga sida så att lyssnare kan spela dem när som helst, separat från livesändningen.</p>
+  <ul>
+    <li>Skapa podden (namn, beskrivning, omslag) och lägg till avsnitt genom att ladda upp ljudfilerna.</li>
+    <li>Inspelningar av liveprogram kan bli avsnitt senare.</li>
+  </ul>
+</section>
+
+<section id="pedidos">
+  <h2>Låtönskningar</h2>
+  <p>Med önskningar aktiverade på stationen önskar lyssnare en låt från den offentliga sidan och den hamnar i AutoDJ-kön.</p>
+  <ul>
+    <li>Aktivera önskningar i stationsinställningarna och välj vilka spellistor lyssnare kan önska från.</li>
+    <li>Det finns ett minsta intervall mellan önskningar från samma lyssnare, så att ingen monopoliserar kön.</li>
+    <li>En önskning avbryter inte en live-DJ: den väntar tills AutoDJ:n kommer tillbaka.</li>
+  </ul>
+</section>
+
+<section id="relatorios">
+  <h2>Rapporter och lyssnare</h2>
+  <p>Under <b>Rapporter</b> följer du stationens publik: lyssnare över tid, sessioner, mest spelade låtar och varifrån lyssnarna kommer (<b>land och stad</b>, via platsuppslagning av den offentliga IP-adressen — ingen extern databas att installera).</p>
+  <ul>
+    <li>Stationens översikt visar lyssnare som är anslutna just nu, per mount.</li>
+    <li>Diagrammen använder de verkliga data som panelen samlat in; en helt ny station börjar med tomma diagram, vilket är normalt.</li>
+  </ul>
+</section>
+
+<section id="usuarios">
+  <h2>Användare, roller och behörigheter</h2>
+  <p>Under <b>Administration → Användare</b> skapar du konton för ditt team och för klienter, var och en med sin egen e-post och sitt eget lösenord.</p>
+  <ul>
+    <li><b>Roller:</b> återanvändbara behörighetsuppsättningar — till exempel en ”Klient”-roll som bara hanterar sin egen station: dess media, spellistor, DJ:ar och rapporter, utan att se andra stationer eller serveradministration.</li>
+    <li><b>Administratör:</b> full åtkomst, inklusive att skapa stationer och användare. Behåll den för dig själv.</li>
+    <li><b>Profilspråk och tidszon:</b> varje användare kan välja panelspråk (bland de 20) och sina inställningar.</li>
+    <li><b>API-nycklar:</b> för integrationer (webbplats, app, automatiseringar) utan att använda kontolösenordet. Se <a href="#api">API</a>.</li>
+    <li><b>Webhooks:</b> automatiska aviseringar till andra system när något händer på stationen (låtbyte, DJ går live osv.).</li>
+  </ul>
+  <div class="card"><b>Säkerhet:</b> dela aldrig administratörskontot. Skapa för varje klient eller DJ deras eget konto med rätt roll. DJ-lösenordet är separat från panellösenordet.</div>
+</section>
+
+<section id="backup">
+  <h2>Säkerhetskopiering och återställning</h2>
+  <p>Under <b>Administration → Säkerhetskopior</b> genererar du en säkerhetskopiefil med databasen och stationernas media och återställer den vid behov. Formatet är <b>kompatibelt med AzuraCast-säkerhetskopian</b>, vilket gör det enkelt att migrera en station från den officiella panelen hit (och tillbaka, om du någonsin vill).</p>
+  <ol>
+    <li><b>Skapa:</b> generera säkerhetskopian från panelen och ladda ner filen. Förvara den utanför servern (din dator, molnlagring, en annan disk).</li>
+    <li><b>Återställ:</b> ladda upp säkerhetskopiefilen via panelen och vänta tills processen är klar innan du rör stationerna.</li>
+    <li><b>Rutin:</b> säkerhetskopiera innan du uppdaterar panelen, innan stora ändringar och regelbundet beroende på hur aktiv stationen är.</li>
+  </ol>
+  <div class="card"><b>Varning:</b> en säkerhetskopia som bara förvaras inne i samma VPS skyddar dig inte om servern går förlorad. Ladda ner en kopia någon annanstans.</div>
+</section>
+
+<section id="atualizacoes">
+  <h2>Uppdateringar</h2>
+  <p>För att uppdatera panelen, kör <b>samma installationskommando</b> igen:</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>Installationsprogrammet upptäcker den befintliga installationen, uppdaterar bara koden och <b>bevarar dina data och inställningar</b> (stationer, media, användare och konfigurationsfilen). Sedan startar det om tjänsten och kontrollerar att panelen kom upp.</p>
+  <ul>
+    <li>Gör en <b>säkerhetskopia först</b>, för säkerhets skull.</li>
+    <li>Uppdatera vid en tid med liten publik: sändningen startar om under processen.</li>
+    <li>Kontrollera versionen i panelens sidfot efter uppdateringen.</li>
+  </ul>
+</section>
+
+<section id="solucao-de-problemas">
+  <h2>Felsökning</h2>
+  <div class="card"><b>Stationen spelar inte / förblir tyst:</b> kontrollera att stationen är aktiverad, att det finns musik under <b>Media</b> och att minst en <b>aktiverad spellista</b> har låtar. Titta på kön på stationens översikt: utan aktiv spellista har AutoDJ:n ingenting att spela. Om en DJ kopplade från och tystnaden fortsätter, vänta några sekunder tills AutoDJ:n återupptar eller hoppa över låten från panelen.</div>
+  <div class="card"><b>DJ/encoder kan inte ansluta:</b> kontrollera serverns IP (använd inte paneladressen för tunnel/proxy), <b>stationsporten</b> (8001 för den första stationen, 8002 för den andra...), mount inställd på bara <code>/</code>, och <b>DJ-kontots</b> användarnamn/lösenord. Bekräfta också att DJ-kontot är aktiverat och inom sitt tillåtna schema, om det finns ett.</div>
+  <div class="card"><b>Stängd port / brandvägg:</b> panel (8000), DJ (8001 och uppåt) och SFTP (2022) måste vara öppna i systemets brandvägg <b>och</b> i VPS-leverantörens brandvägg, om det finns en. Klassiskt symptom: panelen laddas, men BUTT fastnar på ”ansluter” för alltid — nästan alltid DJ-porten stängd hos leverantören.</div>
+  <div class="card"><b>Jag har glömt mitt lösenord:</b> om en annan administratör har åtkomst kan de återställa ditt lösenord under <b>Administration → Användare</b>. DJ-lösenord ändras på DJ-kontot, inne i stationen. Förvara administratörslösenordet på en säker plats: utan det och utan en annan administratör måste återställningen göras på servern, med root-åtkomst till VPS:en.</div>
+  <div class="card"><b>Ström fördröjd jämfört med live:</b> en fördröjning på några sekunder (ibland tiotals sekunder) är normal i webbradio, på grund av spelarbuffring och HLS. För studio-/scenmonitorering, lyssna inte genom strömmen: använd det direkta ljudet från mixern/encodern.</div>
+  <div class="card"><b>Den offentliga spelaren har inget ljud:</b> webbläsaren tillåter bara ljud efter ett tryck/klick på spela. Om den blir tyst efter ett liveprogram, pausa och tryck på spela igen så att spelaren återansluter till strömmen.</div>
+  <div class="card"><b>Låtens omslagsbild visas inte:</b> omslagsbilden kommer inbäddad i filen. Ladda upp låten igen med omslagsbild eller ersätt omslaget på låtskärmen. Utan omslagsbild används stationsbilden.</div>
+  <div class="card"><b>Panelen laddas inte:</b> kontrollera att tjänsten körs på VPS:en (<code>systemctl status troco-radios</code>) och titta på loggarna (<code>journalctl -u troco-radios -f</code>). Om du använder en tunnel/proxy, testa också direkt åtkomst via IP-adressen på port 8000 för att skilja ett panelproblem från ett tunnelproblem.</div>
+</section>
+
+<section id="api">
+  <h2>API (för utvecklare)</h2>
+  <p>Panelen har ett API för att integrera webbplatser, appar och automatiseringar: spelas nu, historik, önskningar, stationer och administration. Den interaktiva dokumentationen (Swagger) finns på <a href="/api/docs">/api/docs</a> på din egen panel.</p>
+  <ul>
+    <li>Skapa en <b>API-nyckel</b> i din profil och använd den i dina anrop i stället för kontolösenordet.</li>
+    <li>Stationens offentliga adresser (spelare, ström, ”spelas nu”) låter dig bygga din egen webbplats och app utan inloggning.</li>
+    <li><b>Webhooks</b> aviserar ditt system när låten byts eller en DJ går live/lämnar.</li>
+  </ul>
+</section>
+
+</main>
+<footer>Troço Rádios Py · lättviktig webbradiopanel · öppen källkod (AGPL-3.0), beta · inte officiella AzuraCast</footer>
+</body>
+</html>

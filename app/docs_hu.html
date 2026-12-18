@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troço Rádios Py — Dokumentáció</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #121212; color: #e8e8e8; line-height: 1.6; }
+  header { background: #f97316; color: #fff; padding: 28px 20px; }
+  header h1 { margin: 0; font-size: 28px; }
+  header p { margin: 6px 0 0; opacity: .92; }
+  nav { background: #1e1e1e; padding: 12px 20px; position: sticky; top: 0; border-bottom: 1px solid #333; }
+  nav a { color: #fb923c; margin: 0 16px 6px 0; text-decoration: none; font-weight: 600; display: inline-block; }
+  nav a:hover { text-decoration: underline; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; }
+  section { margin-bottom: 36px; scroll-margin-top: 90px; }
+  h2 { color: #fb923c; border-bottom: 1px solid #333; padding-bottom: 6px; }
+  h3 { color: #fdba74; }
+  code { background: #262626; padding: 2px 6px; border-radius: 4px; font-size: .92em; word-break: break-all; }
+  pre { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  th, td { border: 1px solid #333; padding: 8px 10px; text-align: left; }
+  th { background: #1e1e1e; color: #fdba74; }
+  .card { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  .card b { color: #fdba74; }
+  a { color: #fb923c; }
+  footer { text-align: center; color: #888; padding: 24px; border-top: 1px solid #333; }
+  @media (max-width: 600px) { header h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Troço Rádios Py — Dokumentáció</h1>
+  <p>Útmutató a könnyű webes rádiópanelhez: telepítés, állomások, média, lejátszási listák, élő adás, nyilvános oldalak és hibaelhárítás.</p>
+</header>
+<nav>
+  <a href="#visao-geral">Áttekintés</a>
+  <a href="#instalacao">Telepítés</a>
+  <a href="#primeiros-passos">Első lépések</a>
+  <a href="#estacoes">Állomások</a>
+  <a href="#midia">Média</a>
+  <a href="#playlists">Lejátszási listák</a>
+  <a href="#ao-vivo">Élő adás</a>
+  <a href="#paginas-publicas">Nyilvános oldalak</a>
+  <a href="#podcasts">Podcastok</a>
+  <a href="#pedidos">Dalkérések</a>
+  <a href="#relatorios">Jelentések</a>
+  <a href="#usuarios">Felhasználók</a>
+  <a href="#backup">Biztonsági mentés</a>
+  <a href="#atualizacoes">Frissítések</a>
+  <a href="#solucao-de-problemas">Hibaelhárítás</a>
+  <a href="#api">API</a>
+</nav>
+<main>
+
+<section id="visao-geral">
+  <h2>Áttekintés</h2>
+  <p>A <b>Troço Rádios Py</b> egy könnyű webes rádiópanel, amely <b>Python + SQLite</b> alapokra épül. Nem használ Docker-, MariaDB- vagy Redis-rendszert: egyetlen program fájlalapú adatbázissal, kis VPS-re tervezve — <b>1 CPU és 300 MB RAM</b> kényelmesen elvisz egy állomást. Több állomáshoz vagy nagyobb tartalékhoz 512 MB–1 GB RAM kényelmesebb.</p>
+  <p>A panelről állomásokat hozhat létre, zenét tölthet fel, lejátszási listákat és ütemezéseket állíthat össze, DJ-kkel élő adást adhat, közzéteheti a hallgatói oldalt, és követheti a hallgatottsági jelentéseket — mindezt a böngészőből.</p>
+  <ul>
+    <li><b>20 nyelv</b> (ugyanazok, mint a hivatalos AzuraCastban), minden szöveg lefordítva. Váltani a bejelentkezési képernyő választójával vagy a profilbeállításban lehet.</li>
+    <li><b>AutoDJ</b> rotációval, ütemezett és óránként egyszer lejátszott listákkal, szignálokkal és bemondott pontos idővel.</li>
+    <li><b>Élő adás</b> enkóderrel (BUTT, Mixxx stb.) vagy WebDJ-vel közvetlenül a böngészőből.</li>
+    <li><b>Nyilvános oldalak</b> lejátszóval, előzményekkel, dalkérésekkel, podcastokkal, műsorbeosztással és igény szerinti lejátszással.</li>
+    <li><b>MP3/AAC</b> mountok, <b>HLS</b> és <b>távoli relék</b>.</li>
+  </ul>
+  <div class="card"><b>Béta:</b> tesztelje, mielőtt ügyfélállomásokat állítana éles üzembe, és tartson biztonsági mentéseket. A Troço Rádios Py önálló, nyílt forráskódú projekt (AGPL-3.0 licenc) — <b>nem a hivatalos AzuraCast</b>, és nem áll kapcsolatban vele. A felület ismerősnek tűnik majd, ha használta a hivatalos változatot, de az alatta működő motor más és sokkal könnyebb.</div>
+  <h3>Használt portok</h3>
+  <table>
+    <tr><th>Port</th><th>Használat</th></tr>
+    <tr><td><code>8000</code></td><td>Panel, nyilvános oldalak és HTTP streamek</td></tr>
+    <tr><td><code>8001</code> és felette</td><td>Élő enkóder/DJ — állomásonként egy port (az első a 8001-est, a második a 8002-est használja, és így tovább)</td></tr>
+    <tr><td><code>2022</code></td><td>SFTP médiafeltöltéshez</td></tr>
+  </table>
+  <p>Ezeket a portokat meg kell nyitni a VPS tűzfalában (és a szolgáltató külső tűzfalában is, ha van), hogy a panel betöltődjön, a DJ-k csatlakozhassanak, és az SFTP működjön.</p>
+</section>
+
+<section id="instalacao">
+  <h2>Telepítés</h2>
+  <p>A telepítés <b>egyetlen parancs</b> egy <b>Ubuntu vagy Debian</b> szerveren, rootként:</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>A telepítő előkészíti a rendszert (Python, FFmpeg és minden más szükséges összetevő), a panelt a <code>/opt/troco-radios-py</code> helyre telepíti, létrehozza a <code>troco-radios</code> szolgáltatást (amely a szerver indításakor automatikusan elindul), és a végén kiírja az elérési címet.</p>
+  <h3>Első hozzáférés: beállítási képernyő</h3>
+  <p>Nincs alapértelmezett fiók vagy jelszó. Amikor először nyitja meg a panel címét a böngészőben, a <b>beállítási képernyőt</b> (<code>/setup</code>) kapja, akárcsak a hivatalos AzuraCastban:</p>
+  <ol>
+    <li>Ha szeretné, válassza ki a <b>nyelvet</b> a képernyő sarkában lévő választóban.</li>
+    <li>Hozza létre <b>rendszergazdai fiókját</b>: a nevét, az e-mail-címét és egy saját jelszót (legalább 8 karakter).</li>
+    <li>Töltse ki az <b>első állomást</b>: név, leírás (opcionális) és időzóna.</li>
+    <li>Kattintson a <b>Fiók és állomás létrehozása</b> gombra. A bejelentkezési képernyőre kerül, ahol az imént létrehozott e-mail-címmel és jelszóval jelentkezhet be.</li>
+  </ol>
+  <div class="card"><b>Fontos:</b> ezt az első hozzáférést közvetlenül a telepítés után végezze el. Amíg valaki létre nem hozza a rendszergazdai fiókot, bárki, aki megnyitja a címet, a beállítási képernyőt látja.</div>
+  <h3>HTTPS</h3>
+  <p>Maga a panel HTTP-n válaszol a 8000-es porton. Ahhoz, hogy szép címmel és lakattal tegye ki az internetre, tegyen elé egy <b>fordított proxyt</b> (Caddy vagy Nginx) vagy egy <b>Cloudflare-alagutat</b>. A panel beépített Cloudflare-alagút-támogatással rendelkezik, amely <b>alapértelmezetten ki van kapcsolva</b>: csak akkor kapcsol be, ha engedélyezi az <code>ENABLE_TUNNEL=1</code> beállítással a konfigurációban, és megadja az alagút tokenjét.</p>
+  <p>Ne feledje, hogy a <b>DJ-enkóder</b> (8001-es és felette lévő portok) és az <b>SFTP</b> (2022) közvetlenül a szerver IP-címéhez csatlakozik — nem az alagúton vagy a panel proxyján keresztül mennek.</p>
+</section>
+
+<section id="primeiros-passos">
+  <h2>Első lépések</h2>
+  <p>Bejelentkezés után a legrövidebb út ahhoz, hogy meghallja az állomását szólni:</p>
+  <ol>
+    <li><b>Ellenőrizze az állomást</b>, amelyet a beállítás során hozott létre (név, időzóna és leírás), az <b>Állomásbeállítások szerkesztése</b> alatt. Újabb állomás létrehozásához használja a <b>Adminisztráció → Állomások → Állomás hozzáadása</b> menüpontot.</li>
+    <li><b>Töltse fel a zenéjét</b> a <b>Média</b> alatt (húzza át a fájlokat), vagy sok fájl esetén <b>SFTP-n</b> keresztül a 2022-es porton.</li>
+    <li><b>Hozzon létre egy lejátszási listát</b> a <b>Lejátszási listák</b> alatt, adja hozzá a dalokat, és hagyja engedélyezve. A lejátszási lista táplálja az AutoDJ-t.</li>
+    <li><b>Ellenőrizze a sort</b> az állomás áttekintésében: a „Most szól” és a „Következik” mutatja, mi megy adásban. Szükség esetén használja a <b>Dal kihagyása</b> gombot.</li>
+    <li><b>Ossza meg a nyilvános oldalt</b> (<code>/public/STATION-NAME</code>) a hallgatóival, vagy másolja ki a közvetlen streamlinket az állomás mountjaiból.</li>
+  </ol>
+  <div class="card"><b>Tipp:</b> kezdjen egy alapértelmezett lejátszási listával, amely a fő zenéit tartalmazza. Később, a saját tempójában adjon hozzá szignálokat, időbemondásokat és ütemezett lejátszási listákat a műsoraihoz.</div>
+</section>
+
+<section id="estacoes">
+  <h2>Állomások</h2>
+  <p>Minden rádióállomás egy <b>állomás</b>, saját médiával, lejátszási listákkal, DJ-kkel, nyilvános oldallal és jelentésekkel. Egyetlen panel több állomást is kiszolgálhat, mindegyik saját DJ-porttal (8001, 8002, ...).</p>
+  <ul>
+    <li><b>Név és rövid név:</b> a név a panelen és a nyilvános oldalon jelenik meg; a rövid névből lesz a cím (<code>/public/my-radio</code>) és a stream útvonala. Kerülje a rövid név megváltoztatását a linkek megosztása után.</li>
+    <li><b>Időzóna:</b> válassza ki az állomás időzónáját a listából (ugyanaz, mint a hivatalos AzuraCastban). Az ütemezett lejátszási listák, a DJ-beosztások és a jelentések ezt az időzónát használják.</li>
+    <li><b>Leírás és műfaj:</b> a nyilvános oldalon jelennek meg, és hasznosak a rádiós címtárakban.</li>
+    <li><b>Mountok:</b> az állomás sugárzási pontjai (MP3/AAC különböző bitrátákon) az állomás sugárzási területén találhatók. Innen származnak a weboldalak, alkalmazások és portálok streamlinkjei.</li>
+    <li><b>HLS:</b> a HLS-streamelés állomásonként engedélyezhető azokhoz a lejátszókhoz és alkalmazásokhoz, amelyek ezt a formátumot részesítik előnyben.</li>
+    <li><b>Távoli relék:</b> egy másik állomás/szerver streamjét is továbbközvetítheti az állomás forrásaként.</li>
+    <li><b>Arculat:</b> háttér és alapértelmezett borítókép (logó) a nyilvános oldalhoz. A borító nélküli dalok ezt a képet használják; állomáskép hiányában a panel képe jelenik meg.</li>
+  </ul>
+  <div class="card"><b>CPU-takarékosság:</b> a crossfade, az AutoCue és a ReplayGain ebben a panelben szándékosan <b>ki van kapcsolva</b>, hogy az állomás könnyedén fusson egy kis VPS-en. A dalok közötti átmenetek tiszták és közvetlenek.</div>
+</section>
+
+<section id="midia">
+  <h2>Média (zene és fájlok)</h2>
+  <p>A <b>Média</b> tartalmazza az állomás hangfájljait, mappákba rendezve.</p>
+  <h3>Feltöltés a panelen keresztül</h3>
+  <ol>
+    <li>Nyissa meg az állomást, és lépjen a <b>Média</b> menüpontra.</li>
+    <li>Húzza a fájlokat a képernyőre, vagy kattintson a feltöltésre, és válassza ki a fájlokat.</li>
+    <li>Várja meg a feltöltés befejezését. A fájlba ágyazott cím, előadó és borítókép automatikusan beolvasásra kerül.</li>
+  </ol>
+  <h3>Feltöltés SFTP-n keresztül (sok fájl)</h3>
+  <p>Egy teljes gyűjtemény feltöltéséhez használjon SFTP-programot (FileZilla, WinSCP stb.):</p>
+  <table>
+    <tr><th>Mező</th><th>Érték</th></tr>
+    <tr><td>Szerver</td><td>A VPS IP-címe vagy címe</td></tr>
+    <tr><td>Port</td><td><code>2022</code></td></tr>
+    <tr><td>Felhasználónév és jelszó</td><td>Az állomáshoz a panelen létrehozott SFTP-fiók</td></tr>
+  </table>
+  <p>Töltse fel a fájlokat az állomás mappájába, majd ellenőrizze őket a panel <b>Média</b> menüpontjában. Ne felejtse el megnyitni a 2022-es portot a tűzfalban.</p>
+  <ul>
+    <li><b>Mappák:</b> hozzon létre mappákat a rendezettség érdekében (pl. „80-as évek”, „Szignálok”), és egyszerre adjon hozzá egy egész mappát egy lejátszási listához.</li>
+    <li><b>Szerkesztés:</b> a cím, az előadó, az album, a borítókép és az egyes dalok lejátszási listái a panelen módosíthatók.</li>
+    <li><b>Borítókép:</b> a fájlba ágyazva érkezik; a dal képernyőjén cserélheti le. Borítókép hiányában az állomás képe jelenik meg.</li>
+  </ul>
+</section>
+
+<section id="playlists">
+  <h2>Lejátszási listák és ütemezés</h2>
+  <p>A <b>lejátszási listák</b> mondják meg az AutoDJ-nek, mit játsszon le. A <b>Lejátszási listák</b> alatt hozhatja létre és szerkesztheti mindegyiket:</p>
+  <ul>
+    <li><b>Rotáció (alapértelmezett):</b> folyamatosan szól; ez a zenei műsor alapja.</li>
+    <li><b>Ütemezett:</b> csak a megjelölt napokon és időpontokban szól (az állomás időzónájában) — műsorok, hírek, istentiszteletek stb.</li>
+    <li><b>Óránként egyszer:</b> minden óra rögzített percében lép be — ideális állomásazonosítókhoz és reklámokhoz.</li>
+    <li><b>Kérések:</b> az a lejátszási lista, amelyből a hallgatók dalokat kérhetnek a nyilvános oldalon.</li>
+    <li><b>Szignálok:</b> rövid hangklipek, amelyek a dalok között szólnak, az Ön által beállított gyakorisággal.</li>
+    <li><b>Bemondott pontos idő:</b> a panel hanggal bemondja a dalok között az aktuális időt, így nem kell 24 fájlt felvennie.</li>
+  </ul>
+  <h3>Sorrend és ismétlés</h3>
+  <ul>
+    <li><b>Keverés:</b> véletlenszerűvé teszi a dalok sorrendjét. <b>Sorrendben:</b> listaelem-sorrendben játszik — jó számozott részekből álló, felvett műsorokhoz.</li>
+    <li><b>Ismétlések elkerülése:</b> ha be van kapcsolva, az AutoDJ elkerüli ugyanazon dal (és ugyanazon előadó) egymás utáni ismétlését.</li>
+    <li><b>Súly:</b> a nagyobb súlyú lejátszási lista gyakrabban jelenik meg a rotációban.</li>
+  </ul>
+  <h3>Sor és „következik”</h3>
+  <p>Az állomás áttekintésében láthatja, mi szól <b>most</b>, a közelgő dalok <b>sorát</b>, valamint a <b>Dal kihagyása</b> gombot. A lejátszási lista módosításai a sor következő dalaira vonatkoznak; a már szóló dalt nem vágják el.</p>
+  <div class="card"><b>Műsor adásban:</b> kerülje a lejátszási listák szerkesztését, a sor ürítését vagy a sugárzás újraindítását, amíg egy műsor élőben megy, vagy hallgatók csatlakoznak. A módosításokat előre végezze el, és hagyja futni a sort.</div>
+</section>
+
+<section id="ao-vivo">
+  <h2>Élő adás (DJ-k és enkóder)</h2>
+  <p>Ahhoz, hogy egy DJ élő adást adjon, először hozza létre a fiókját az állomáson belüli <b>Streamer/DJ-fiókok</b> alatt, saját felhasználónévvel és jelszóval. Amikor a DJ csatlakozik, átveszi a sugárzást, és az AutoDJ szünetel; amikor lecsatlakozik, az AutoDJ magától folytatja.</p>
+  <h3>Élő adás enkóderrel (BUTT, Mixxx stb.)</h3>
+  <p>A sugárzó szoftverében állítson be egy <b>Icecast</b> szervert (a Shoutcast is elfogadott) a következőképpen:</p>
+  <table>
+    <tr><th>Mező</th><th>Érték</th></tr>
+    <tr><td>Szerver / cím</td><td>A VPS IP-címe (nem a panel vagy az alagút címe)</td></tr>
+    <tr><td>Port</td><td>Az állomás DJ-portja: <code>8001</code> az első állomáshoz, <code>8002</code> a másodikhoz, és így tovább</td></tr>
+    <tr><td>Mount pont</td><td><code>/</code> (csak a perjel)</td></tr>
+    <tr><td>Felhasználónév</td><td>A panelen létrehozott DJ-fiók felhasználóneve</td></tr>
+    <tr><td>Jelszó</td><td>A DJ-fiók jelszava</td></tr>
+    <tr><td>Formátum</td><td>MP3 vagy AAC, az Ön által előnyben részesített bitrátán (pl. MP3 128 kbps)</td></tr>
+  </table>
+  <ol>
+    <li>Hozza létre a DJ-fiókot a panelen, és jegyezze fel a felhasználónevet és a jelszót.</li>
+    <li>A BUTT-ban adja hozzá a szervert a fenti táblázat adataival, és mentse el.</li>
+    <li>Kattintson a csatlakozás/lejátszás gombra. A panel élő DJ-ként mutatja az állomáson.</li>
+    <li>A befejezéshez csatlakozzon le az enkóderben; az AutoDJ folytatja a műsort.</li>
+  </ol>
+  <h3>WebDJ (a böngészőben)</h3>
+  <p>Nincs szükség telepítésre: nyissa meg az állomás <b>WebDJ</b>-ét a panelről, jelentkezzen be a DJ felhasználónevével és jelszavával, engedélyezze a mikrofont, és sugározzon közvetlenül a böngészőből. Kiváló gyors bejelentkezésekhez és tesztekhez.</p>
+  <ul>
+    <li><b>DJ-beosztás:</b> minden DJ-t a saját napjaira és időpontjaira korlátozhat.</li>
+    <li><b>Rögzítés:</b> az állomás rögzítheti az élő adásokat későbbi letöltéshez.</li>
+    <li><b>Élő DJ kirúgása:</b> szükség esetén a panelről lecsatlakoztathatja a csatlakozott DJ-t.</li>
+  </ul>
+  <div class="card"><b>A DJ nem tud csatlakozni?</b> Ellenőrizze ebben a sorrendben: helyes állomásport (8001, 8002...), a mount csak <code>/</code>-re állítva, a DJ-fiók felhasználóneve és jelszava (nem a panelé), valamint hogy a port nyitva van-e a VPS tűzfalában. Lásd még: <a href="#solucao-de-problemas">Hibaelhárítás</a>.</div>
+</section>
+
+<section id="paginas-publicas">
+  <h2>Nyilvános oldalak</h2>
+  <p>A nyilvános oldal az állomás kirakata a hallgatók számára, a <code>/public/STATION-NAME</code> címen:</p>
+  <ul>
+    <li><b>Lejátszó</b> borítóképpel, „most szól” és „következik” információval.</li>
+    <li>A legutóbb lejátszott dalok <b>előzményei</b>.</li>
+    <li><b>Dalkérések</b> (ha az állomáson engedélyezve van).</li>
+    <li>A műsor <b>beosztása</b>, az ütemezett lejátszási listákból és DJ-kből.</li>
+    <li><b>Podcastok</b> és <b>igény szerinti lejátszás</b> (bármikor meghallgatható fájlok), ha engedélyezve van.</li>
+    <li><b>Beágyazott lejátszó</b> az állomás weboldalára, valamint <code>.pls</code>/<code>.m3u</code> lejátszási listák más lejátszókban való megnyitáshoz.</li>
+  </ul>
+  <p>A nyilvános oldalak automatikusan követik a látogató nyelvét. A háttérkép és a logó az állomás arculati beállításaiból származik.</p>
+</section>
+
+<section id="podcasts">
+  <h2>Podcastok</h2>
+  <p>A <b>Podcastok</b> alatt, az állomáson belül, műsorokat hozhat létre, és epizódokat tehet közzé címmel, leírással és borítóképpel. Az epizódok az állomás nyilvános oldalán jelennek meg, hogy a hallgatók bármikor lejátszhassák őket, az élő adástól elkülönülve.</p>
+  <ul>
+    <li>Hozza létre a podcastot (név, leírás, borító), és adjon hozzá epizódokat a hangfájlok feltöltésével.</li>
+    <li>Az élő műsorok felvételeiből később epizódok válhatnak.</li>
+  </ul>
+</section>
+
+<section id="pedidos">
+  <h2>Dalkérések</h2>
+  <p>Ha a kérések engedélyezve vannak az állomáson, a hallgatók dalt kérhetnek a nyilvános oldalon, és az bekerül az AutoDJ sorába.</p>
+  <ul>
+    <li>Engedélyezze a kéréseket az állomás beállításaiban, és válassza ki, mely lejátszási listákból kérhetnek a hallgatók.</li>
+    <li>Ugyanazon hallgató kérései között minimális időköz van, hogy senki ne sajátíthassa ki a sort.</li>
+    <li>A kérés nem szakítja meg az élő DJ-t: megvárja, amíg az AutoDJ visszatér.</li>
+  </ul>
+</section>
+
+<section id="relatorios">
+  <h2>Jelentések és hallgatók</h2>
+  <p>A <b>Jelentések</b> alatt követheti az állomás hallgatottságát: hallgatók időbeli alakulása, munkamenetek, legtöbbet játszott dalok és az, honnan érkeznek a hallgatók (<b>ország és város</b>, a nyilvános IP helymeghatározása alapján — nincs szükség külső adatbázis telepítésére).</p>
+  <ul>
+    <li>Az állomás áttekintése mountonként mutatja az éppen csatlakozott hallgatókat.</li>
+    <li>A diagramok a panel által gyűjtött valós adatokat használják; egy vadonatúj állomás üres diagramokkal indul, ami normális.</li>
+  </ul>
+</section>
+
+<section id="usuarios">
+  <h2>Felhasználók, szerepkörök és jogosultságok</h2>
+  <p>Az <b>Adminisztráció → Felhasználók</b> alatt fiókokat hozhat létre csapatának és ügyfeleinek, mindegyik saját e-mail-címmel és jelszóval.</p>
+  <ul>
+    <li><b>Szerepkörök:</b> újrafelhasználható jogosultságkészletek — például egy „Ügyfél” szerepkör, amely csak a saját állomását kezeli: annak médiáját, lejátszási listáit, DJ-it és jelentéseit, anélkül hogy más állomásokat vagy a szerveradminisztrációt látná.</li>
+    <li><b>Rendszergazda:</b> teljes hozzáférés, beleértve az állomások és felhasználók létrehozását. Tartsa meg magának.</li>
+    <li><b>Profilnyelv és időzóna:</b> minden felhasználó kiválaszthatja a panel nyelvét (a 20 közül) és a saját beállításait.</li>
+    <li><b>API-kulcsok:</b> integrációkhoz (weboldal, alkalmazás, automatizálások) a fiók jelszavának használata nélkül. Lásd: <a href="#api">API</a>.</li>
+    <li><b>Webhookok:</b> automatikus értesítések más rendszereknek, amikor valami történik az állomáson (dalváltás, DJ élőbe lép stb.).</li>
+  </ul>
+  <div class="card"><b>Biztonság:</b> soha ne ossza meg a rendszergazdai fiókot. Minden ügyfélhez vagy DJ-hez hozzon létre saját fiókot a megfelelő szerepkörrel. A DJ jelszava elkülönül a panel jelszavától.</div>
+</section>
+
+<section id="backup">
+  <h2>Biztonsági mentés és visszaállítás</h2>
+  <p>Az <b>Adminisztráció → Biztonsági mentések</b> alatt biztonsági mentési fájlt készíthet az adatbázissal és az állomások médiájával, és szükség esetén visszaállíthatja. A formátum <b>kompatibilis az AzuraCast biztonsági mentésével</b>, ami megkönnyíti egy állomás átköltöztetését a hivatalos panelről ide (és vissza is, ha valaha szeretné).</p>
+  <ol>
+    <li><b>Létrehozás:</b> készítse el a biztonsági mentést a panelről, és töltse le a fájlt. Tartsa a szerveren kívül (a számítógépén, felhőtárhelyen, másik lemezen).</li>
+    <li><b>Visszaállítás:</b> töltse fel a biztonsági mentési fájlt a panelen keresztül, és várja meg a folyamat befejezését, mielőtt hozzányúlna az állomásokhoz.</li>
+    <li><b>Rutin:</b> készítsen biztonsági mentést a panel frissítése előtt, nagy változtatások előtt, és rendszeresen, az állomás forgalmának megfelelően.</li>
+  </ol>
+  <div class="card"><b>Figyelem:</b> a csak ugyanazon a VPS-en tartott biztonsági mentés nem védi meg, ha a szerver elvész. Töltsön le egy másolatot máshová.</div>
+</section>
+
+<section id="atualizacoes">
+  <h2>Frissítések</h2>
+  <p>A panel frissítéséhez futtassa újra <b>ugyanazt a telepítési parancsot</b>:</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>A telepítő észleli a meglévő telepítést, csak a kódot frissíti, és <b>megőrzi az adatait és beállításait</b> (állomások, média, felhasználók és a konfigurációs fájl). Ezután újraindítja a szolgáltatást, és ellenőrzi, hogy a panel elindult-e.</p>
+  <ul>
+    <li>Először készítsen <b>biztonsági mentést</b>, minden eshetőségre.</li>
+    <li>Alacsony hallgatottságú időszakban frissítsen: a sugárzás a folyamat során újraindul.</li>
+    <li>Frissítés után ellenőrizze a verziót a panel láblécében.</li>
+  </ul>
+</section>
+
+<section id="solucao-de-problemas">
+  <h2>Hibaelhárítás</h2>
+  <div class="card"><b>Az állomás nem szól / csendben marad:</b> ellenőrizze, hogy az állomás engedélyezve van-e, van-e zene a <b>Média</b> alatt, és legalább egy <b>engedélyezett lejátszási listában</b> vannak-e dalok. Nézze meg a sort az állomás áttekintésében: aktív lejátszási lista nélkül az AutoDJ-nek nincs mit lejátszania. Ha egy DJ lecsatlakozott, és a csend folytatódik, várjon néhány másodpercet, amíg az AutoDJ folytatja, vagy ugorja át a dalt a panelről.</div>
+  <div class="card"><b>A DJ/enkóder nem tud csatlakozni:</b> ellenőrizze a szerver IP-címét (ne az alagút/proxy panelcímét használja), az <b>állomásportot</b> (8001 az első állomáshoz, 8002 a másodikhoz...), a mountot csak <code>/</code>-re állítva, valamint a <b>DJ-fiók</b> felhasználónevét/jelszavát. Azt is erősítse meg, hogy a DJ-fiók engedélyezve van, és az engedélyezett beosztásán belül van, ha van ilyen.</div>
+  <div class="card"><b>Zárt port / tűzfal:</b> a panelnek (8000), a DJ-nek (8001 és felette) és az SFTP-nek (2022) nyitva kell lennie a rendszer tűzfalában <b>és</b> a VPS-szolgáltató tűzfalában is, ha van. Klasszikus tünet: a panel betöltődik, de a BUTT örökre „csatlakozás” állapotban marad — szinte mindig a szolgáltatónál zárt DJ-port az ok.</div>
+  <div class="card"><b>Elfelejtettem a jelszavamat:</b> ha egy másik rendszergazdának van hozzáférése, visszaállíthatja a jelszavát az <b>Adminisztráció → Felhasználók</b> alatt. A DJ-jelszavak a DJ-fiókon módosíthatók, az állomáson belül. Tartsa a rendszergazdai jelszót biztonságos helyen: nélküle és másik rendszergazda nélkül a helyreállítást a szerveren kell elvégezni, a VPS root-hozzáférésével.</div>
+  <div class="card"><b>A stream késik az élő adáshoz képest:</b> néhány másodperces (néha több tíz másodperces) késés normális a webes rádióban, a lejátszó pufferelése és a HLS miatt. Stúdió-/színpadi monitorozáshoz ne a streamen keresztül hallgasson: használja a keverő/enkóder közvetlen hangját.</div>
+  <div class="card"><b>A nyilvános lejátszónak nincs hangja:</b> a böngésző csak a lejátszásra való koppintás/kattintás után engedélyezi a hangot. Ha élő műsor után elcsendesedik, szüneteltesse, majd nyomja meg újra a lejátszást, hogy a lejátszó újracsatlakozzon a streamhez.</div>
+  <div class="card"><b>A dal borítóképe nem jelenik meg:</b> a borítókép a fájlba ágyazva érkezik. Töltse fel újra a dalt borítóképpel, vagy cserélje le a borítót a dal képernyőjén. Borítókép hiányában az állomás képe jelenik meg.</div>
+  <div class="card"><b>A panel nem töltődik be:</b> ellenőrizze, hogy a szolgáltatás fut-e a VPS-en (<code>systemctl status troco-radios</code>), és nézze meg a naplókat (<code>journalctl -u troco-radios -f</code>). Ha alagutat/proxyt használ, tesztelje a közvetlen hozzáférést is az IP-címen keresztül a 8000-es porton, hogy megkülönböztesse a panelhibát az alagúthibától.</div>
+</section>
+
+<section id="api">
+  <h2>API (fejlesztőknek)</h2>
+  <p>A panel API-val rendelkezik weboldalak, alkalmazások és automatizálások integrálásához: most szól, előzmények, kérések, állomások és adminisztráció. Az interaktív dokumentáció (Swagger) a saját paneljén az <a href="/api/docs">/api/docs</a> címen érhető el.</p>
+  <ul>
+    <li>Hozzon létre egy <b>API-kulcsot</b> a profiljában, és azt használja a hívásaiban a fiók jelszava helyett.</li>
+    <li>Az állomás nyilvános címei (lejátszó, stream, „most szól”) lehetővé teszik saját weboldal és alkalmazás építését bejelentkezés nélkül.</li>
+    <li>A <b>webhookok</b> értesítik a rendszerét, amikor dal vált, vagy egy DJ élőbe lép/távozik.</li>
+  </ul>
+</section>
+
+</main>
+<footer>Troço Rádios Py · könnyű webes rádiópanel · nyílt forráskódú (AGPL-3.0), béta · nem a hivatalos AzuraCast</footer>
+</body>
+</html>

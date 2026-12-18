@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troço Rádios Py — Dokumentation</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #121212; color: #e8e8e8; line-height: 1.6; }
+  header { background: #f97316; color: #fff; padding: 28px 20px; }
+  header h1 { margin: 0; font-size: 28px; }
+  header p { margin: 6px 0 0; opacity: .92; }
+  nav { background: #1e1e1e; padding: 12px 20px; position: sticky; top: 0; border-bottom: 1px solid #333; }
+  nav a { color: #fb923c; margin: 0 16px 6px 0; text-decoration: none; font-weight: 600; display: inline-block; }
+  nav a:hover { text-decoration: underline; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; }
+  section { margin-bottom: 36px; scroll-margin-top: 90px; }
+  h2 { color: #fb923c; border-bottom: 1px solid #333; padding-bottom: 6px; }
+  h3 { color: #fdba74; }
+  code { background: #262626; padding: 2px 6px; border-radius: 4px; font-size: .92em; word-break: break-all; }
+  pre { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  th, td { border: 1px solid #333; padding: 8px 10px; text-align: left; }
+  th { background: #1e1e1e; color: #fdba74; }
+  .card { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  .card b { color: #fdba74; }
+  a { color: #fb923c; }
+  footer { text-align: center; color: #888; padding: 24px; border-top: 1px solid #333; }
+  @media (max-width: 600px) { header h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Troço Rádios Py — Dokumentation</h1>
+  <p>Anleitung zum schlanken Webradio-Panel: Installation, Sender, Medien, Playlists, Live-Sendungen, öffentliche Seiten und Fehlerbehebung.</p>
+</header>
+<nav>
+  <a href="#visao-geral">Überblick</a>
+  <a href="#instalacao">Installation</a>
+  <a href="#primeiros-passos">Erste Schritte</a>
+  <a href="#estacoes">Sender</a>
+  <a href="#midia">Medien</a>
+  <a href="#playlists">Playlists</a>
+  <a href="#ao-vivo">Live-Sendungen</a>
+  <a href="#paginas-publicas">Öffentliche Seiten</a>
+  <a href="#podcasts">Podcasts</a>
+  <a href="#pedidos">Musikwünsche</a>
+  <a href="#relatorios">Berichte</a>
+  <a href="#usuarios">Benutzer</a>
+  <a href="#backup">Backup</a>
+  <a href="#atualizacoes">Updates</a>
+  <a href="#solucao-de-problemas">Fehlerbehebung</a>
+  <a href="#api">API</a>
+</nav>
+<main>
+
+<section id="visao-geral">
+  <h2>Überblick</h2>
+  <p><b>Troço Rádios Py</b> ist ein schlankes Webradio-Panel, entwickelt mit <b>Python + SQLite</b>. Es verwendet kein Docker, kein MariaDB und kein Redis: Es ist ein einziges Programm mit einer dateibasierten Datenbank und dafür ausgelegt, auf einem kleinen VPS zu laufen — <b>1 CPU und 300 MB RAM</b> bewältigen einen Sender problemlos. Für mehrere Sender oder mehr Spielraum sind 512 MB bis 1 GB RAM komfortabler.</p>
+  <p>Über das Panel erstellen Sie Sender, laden Musik hoch, stellen Playlists und Zeitpläne zusammen, senden live mit DJs, veröffentlichen die Hörerseite und verfolgen die Hörerberichte — alles im Browser.</p>
+  <ul>
+    <li><b>20 Sprachen</b> (dieselben wie beim offiziellen AzuraCast), mit allen Texten übersetzt. Wechseln Sie die Sprache über die Auswahl auf dem Anmeldebildschirm oder in Ihren Profileinstellungen.</li>
+    <li><b>AutoDJ</b> mit Rotation, geplanten und stündlichen Playlists, Jingles und gesprochenen Zeitansagen.</li>
+    <li><b>Live-Sendungen</b> mit einem Encoder (BUTT, Mixxx usw.) oder mit WebDJ direkt im Browser.</li>
+    <li><b>Öffentliche Seiten</b> mit Player, Verlauf, Musikwünschen, Podcasts, Programmplan und On-Demand.</li>
+    <li><b>MP3/AAC</b>-Mounts, <b>HLS</b> und <b>Remote-Relays</b>.</li>
+  </ul>
+  <div class="card"><b>Beta:</b> Testen Sie das Panel, bevor Sie Kundensender in den Produktivbetrieb nehmen, und bewahren Sie Backups auf. Troço Rádios Py ist ein unabhängiges Open-Source-Projekt (AGPL-3.0-Lizenz) — es ist <b>nicht das offizielle AzuraCast</b> und nicht mit ihm verbunden. Die Oberfläche wird Ihnen vertraut vorkommen, wenn Sie das offizielle Panel benutzt haben, aber die Technik darunter ist eine andere und viel schlanker.</div>
+  <h3>Verwendete Ports</h3>
+  <table>
+    <tr><th>Port</th><th>Verwendung</th></tr>
+    <tr><td><code>8000</code></td><td>Panel, öffentliche Seiten und HTTP-Streams</td></tr>
+    <tr><td><code>8001</code> und aufwärts</td><td>Live-Encoder/DJ — ein Port pro Sender (der erste nutzt 8001, der zweite 8002 usw.)</td></tr>
+    <tr><td><code>2022</code></td><td>SFTP zum Hochladen von Medien</td></tr>
+  </table>
+  <p>Diese Ports müssen in der Firewall des VPS (und in der externen Firewall Ihres Anbieters, falls vorhanden) geöffnet sein, damit das Panel lädt, DJs sich verbinden können und SFTP funktioniert.</p>
+</section>
+
+<section id="instalacao">
+  <h2>Installation</h2>
+  <p>Die Installation erfolgt mit einem <b>einzigen Befehl</b> auf einem <b>Ubuntu- oder Debian</b>-Server, als root:</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>Das Installationsprogramm bereitet das System vor (Python, FFmpeg und alles Weitere, was benötigt wird), installiert das Panel unter <code>/opt/troco-radios-py</code>, erstellt den Dienst <code>troco-radios</code> (der beim Start des Servers automatisch startet) und gibt am Ende die Zugriffsadresse aus.</p>
+  <h3>Erster Zugriff: Einrichtungsbildschirm</h3>
+  <p>Es gibt kein Standardkonto und kein Standardpasswort. Wenn Sie die Adresse des Panels zum ersten Mal im Browser öffnen, erscheint der <b>Einrichtungsbildschirm</b> (<code>/setup</code>), genau wie beim offiziellen AzuraCast:</p>
+  <ol>
+    <li>Wählen Sie bei Bedarf Ihre <b>Sprache</b> in der Auswahl in der Ecke des Bildschirms.</li>
+    <li>Erstellen Sie Ihr <b>Administratorkonto</b>: Ihren Namen, Ihre E-Mail-Adresse und ein eigenes Passwort (mindestens 8 Zeichen).</li>
+    <li>Tragen Sie Ihren <b>ersten Sender</b> ein: Name, Beschreibung (optional) und Zeitzone.</li>
+    <li>Klicken Sie auf <b>Konto und Sender erstellen</b>. Sie gelangen zum Anmeldebildschirm und melden sich mit der E-Mail-Adresse und dem Passwort an, die Sie gerade erstellt haben.</li>
+  </ol>
+  <div class="card"><b>Wichtig:</b> Führen Sie diesen ersten Zugriff direkt nach der Installation aus. Bis jemand das Administratorkonto erstellt hat, sieht jeder, der die Adresse öffnet, den Einrichtungsbildschirm.</div>
+  <h3>HTTPS</h3>
+  <p>Das Panel selbst antwortet über HTTP auf Port 8000. Um es im Internet mit einer schönen Adresse und einem Schloss-Symbol bereitzustellen, setzen Sie einen <b>Reverse Proxy</b> (Caddy oder Nginx) oder einen <b>Cloudflare-Tunnel</b> davor. Das Panel hat eine eingebaute Unterstützung für Cloudflare-Tunnel, die <b>standardmäßig deaktiviert</b> ist: Sie wird nur eingeschaltet, wenn Sie sie mit <code>ENABLE_TUNNEL=1</code> in der Konfiguration aktivieren und Ihr Tunnel-Token angeben.</p>
+  <p>Denken Sie daran, dass der <b>DJ-Encoder</b> (Port 8001 und aufwärts) und <b>SFTP</b> (2022) sich direkt mit der Server-IP verbinden — sie laufen nicht über den Tunnel oder den Panel-Proxy.</p>
+</section>
+
+<section id="primeiros-passos">
+  <h2>Erste Schritte</h2>
+  <p>Nach der Anmeldung ist der kürzeste Weg, Ihren Sender spielen zu hören, folgender:</p>
+  <ol>
+    <li><b>Prüfen Sie den Sender</b>, der bei der Einrichtung erstellt wurde (Name, Zeitzone und Beschreibung), unter <b>Sendereinstellungen bearbeiten</b>. Um einen weiteren Sender zu erstellen, verwenden Sie <b>Verwaltung → Sender → Sender hinzufügen</b>.</li>
+    <li><b>Laden Sie Ihre Musik hoch</b>, unter <b>Medien</b> (ziehen Sie die Dateien per Drag-and-drop auf den Bildschirm) oder über <b>SFTP</b> auf Port 2022, wenn es viele Dateien sind.</li>
+    <li><b>Erstellen Sie eine Playlist</b> unter <b>Playlists</b>, fügen Sie die Songs hinzu und lassen Sie sie aktiviert. Die Playlist versorgt den AutoDJ.</li>
+    <li><b>Prüfen Sie die Warteschlange</b> in der Senderübersicht: „Läuft jetzt“ und „Als Nächstes“ zeigen, was gerade auf Sendung ist. Verwenden Sie bei Bedarf <b>Song überspringen</b>.</li>
+    <li><b>Teilen Sie die öffentliche Seite</b> (<code>/public/SENDERNAME</code>) mit Ihren Hörern oder kopieren Sie den direkten Stream-Link aus den Mounts des Senders.</li>
+  </ol>
+  <div class="card"><b>Tipp:</b> Beginnen Sie mit einer Standard-Playlist mit Ihrer wichtigsten Musik. Fügen Sie später in Ihrem eigenen Tempo Jingles, Zeitansagen und geplante Playlists für Ihre Sendungen hinzu.</div>
+</section>
+
+<section id="estacoes">
+  <h2>Sender</h2>
+  <p>Jeder Radiosender ist ein <b>Sender</b> mit eigenen Medien, Playlists, DJs, eigener öffentlicher Seite und eigenen Berichten. Ein einziges Panel kann mehrere Sender beherbergen, jeder mit eigenem DJ-Port (8001, 8002, ...).</p>
+  <ul>
+    <li><b>Name und Kurzname:</b> Der Name erscheint im Panel und auf der öffentlichen Seite; der Kurzname wird zur Adresse (<code>/public/my-radio</code>) und zum Stream-Pfad. Vermeiden Sie es, den Kurznamen zu ändern, nachdem Sie Links geteilt haben.</li>
+    <li><b>Zeitzone:</b> Wählen Sie die Zeitzone des Senders aus der Liste (dieselbe wie beim offiziellen AzuraCast). Geplante Playlists, DJ-Zeitpläne und Berichte verwenden diese Zeitzone.</li>
+    <li><b>Beschreibung und Genre:</b> Werden auf der öffentlichen Seite angezeigt und sind in Radioverzeichnissen hilfreich.</li>
+    <li><b>Mounts:</b> Die Sendepunkte des Senders (MP3/AAC mit unterschiedlichen Bitraten) befinden sich im Sendebereich des Senders. Von dort kommen die Stream-Links für Websites, Apps und Portale.</li>
+    <li><b>HLS:</b> HLS-Streaming kann pro Sender aktiviert werden, für Player und Apps, die dieses Format bevorzugen.</li>
+    <li><b>Remote-Relays:</b> Sie können den Stream eines anderen Senders/Servers als Quelle eines Senders weitersenden.</li>
+    <li><b>Branding:</b> Hintergrund und Standardbild (Logo) für die öffentliche Seite. Songs ohne Cover verwenden dieses Bild; ohne Senderbild wird das Bild des Panels verwendet.</li>
+  </ul>
+  <div class="card"><b>CPU-Einsparung:</b> Crossfade, AutoCue und ReplayGain sind in diesem Panel absichtlich <b>deaktiviert</b>, damit der Sender auf einem kleinen VPS schlank läuft. Die Übergänge zwischen den Songs sind sauber und direkt.</div>
+</section>
+
+<section id="midia">
+  <h2>Medien (Musik und Dateien)</h2>
+  <p>Unter <b>Medien</b> befinden sich die Audiodateien des Senders, in Ordnern organisiert.</p>
+  <h3>Hochladen über das Panel</h3>
+  <ol>
+    <li>Öffnen Sie den Sender und gehen Sie zu <b>Medien</b>.</li>
+    <li>Ziehen Sie die Dateien auf den Bildschirm oder klicken Sie auf Hochladen und wählen Sie die Dateien aus.</li>
+    <li>Warten Sie, bis der Upload abgeschlossen ist. Titel, Interpret und das in der Datei eingebettete Cover werden automatisch gelesen.</li>
+  </ol>
+  <h3>Hochladen über SFTP (viele Dateien)</h3>
+  <p>Um eine ganze Bibliothek hochzuladen, verwenden Sie ein SFTP-Programm (FileZilla, WinSCP usw.):</p>
+  <table>
+    <tr><th>Feld</th><th>Wert</th></tr>
+    <tr><td>Server</td><td>IP oder Adresse des VPS</td></tr>
+    <tr><td>Port</td><td><code>2022</code></td></tr>
+    <tr><td>Benutzername und Passwort</td><td>Das im Panel für den Sender erstellte SFTP-Konto</td></tr>
+  </table>
+  <p>Laden Sie die Dateien in den Ordner des Senders hoch und prüfen Sie sie dann unter <b>Medien</b> im Panel. Vergessen Sie nicht, Port 2022 in der Firewall zu öffnen.</p>
+  <ul>
+    <li><b>Ordner:</b> Erstellen Sie Ordner, um den Überblick zu behalten (z. B. „80er“, „Jingles“), und fügen Sie einen ganzen Ordner auf einmal zu einer Playlist hinzu.</li>
+    <li><b>Bearbeiten:</b> Titel, Interpret, Album, Cover und die Playlists jedes Songs können im Panel angepasst werden.</li>
+    <li><b>Cover:</b> Ist in der Datei eingebettet; Sie können es auf dem Song-Bildschirm ersetzen. Ohne Cover wird das Senderbild angezeigt.</li>
+  </ul>
+</section>
+
+<section id="playlists">
+  <h2>Playlists und Zeitplanung</h2>
+  <p><b>Playlists</b> sagen dem AutoDJ, was er spielen soll. Unter <b>Playlists</b> erstellen und bearbeiten Sie jede einzelne:</p>
+  <ul>
+    <li><b>Rotation (Standard):</b> Läuft die ganze Zeit; sie ist die Grundlage des Musikprogramms.</li>
+    <li><b>Geplant:</b> Läuft nur an den markierten Tagen und zu den markierten Zeiten (in der Zeitzone des Senders) — Sendungen, Nachrichten, Gottesdienste usw.</li>
+    <li><b>Einmal pro Stunde:</b> Kommt zu einer festen Minute jeder Stunde — ideal für Senderkennungen und Werbung.</li>
+    <li><b>Wünsche:</b> Die Playlist, aus der Hörer auf der öffentlichen Seite Songs wünschen können.</li>
+    <li><b>Jingles:</b> Kurze Audioclips, die zwischen den Songs laufen, mit der von Ihnen konfigurierten Häufigkeit.</li>
+    <li><b>Gesprochene Zeitansage:</b> Das Panel sagt die aktuelle Uhrzeit mit einer Stimme zwischen den Songs an, sodass Sie keine 24 Dateien aufnehmen müssen.</li>
+  </ul>
+  <h3>Reihenfolge und Wiederholung</h3>
+  <ul>
+    <li><b>Zufällig:</b> Mischt die Songs. <b>Der Reihe nach:</b> Spielt in der Reihenfolge der Liste — gut für aufgezeichnete Sendungen in nummerierten Teilen.</li>
+    <li><b>Duplikate vermeiden:</b> Wenn aktiviert, vermeidet der AutoDJ, denselben Song (und denselben Interpreten) direkt hintereinander zu wiederholen.</li>
+    <li><b>Gewichtung:</b> Eine Playlist mit höherer Gewichtung erscheint häufiger in der Rotation.</li>
+  </ul>
+  <h3>Warteschlange und „Als Nächstes“</h3>
+  <p>In der Senderübersicht sehen Sie, was <b>gerade läuft</b>, die <b>Warteschlange</b> der kommenden Songs und die Schaltfläche <b>Song überspringen</b>. Änderungen an Playlists gelten für die nächsten Songs in der Warteschlange; der bereits laufende Song wird nicht abgeschnitten.</p>
+  <div class="card"><b>Sendung auf Sendung:</b> Vermeiden Sie es, Playlists zu bearbeiten, die Warteschlange zu leeren oder die Sendung neu zu starten, während eine Sendung live ist oder Hörer verbunden sind. Nehmen Sie Ihre Anpassungen vorher vor und lassen Sie die Warteschlange laufen.</div>
+</section>
+
+<section id="ao-vivo">
+  <h2>Live-Sendungen (DJs und Encoder)</h2>
+  <p>Damit ein DJ live gehen kann, erstellen Sie zuerst sein Konto unter <b>Streamer-/DJ-Konten</b> innerhalb des Senders, mit eigenem Benutzernamen und Passwort. Wenn der DJ sich verbindet, übernimmt er die Sendung und der AutoDJ pausiert; wenn er die Verbindung trennt, setzt der AutoDJ von selbst fort.</p>
+  <h3>Live gehen mit einem Encoder (BUTT, Mixxx usw.)</h3>
+  <p>Konfigurieren Sie in Ihrer Sende-Software einen <b>Icecast</b>-Server (Shoutcast wird ebenfalls akzeptiert) wie folgt:</p>
+  <table>
+    <tr><th>Feld</th><th>Wert</th></tr>
+    <tr><td>Server / Adresse</td><td>IP des VPS (nicht die Adresse des Panels oder des Tunnels)</td></tr>
+    <tr><td>Port</td><td>Der DJ-Port des Senders: <code>8001</code> für den ersten Sender, <code>8002</code> für den zweiten usw.</td></tr>
+    <tr><td>Mountpoint</td><td><code>/</code> (nur der Schrägstrich)</td></tr>
+    <tr><td>Benutzername</td><td>Benutzername des im Panel erstellten DJ-Kontos</td></tr>
+    <tr><td>Passwort</td><td>Passwort des DJ-Kontos</td></tr>
+    <tr><td>Format</td><td>MP3 oder AAC, mit Ihrer bevorzugten Bitrate (z. B. MP3 128 kbps)</td></tr>
+  </table>
+  <ol>
+    <li>Erstellen Sie das DJ-Konto im Panel und notieren Sie Benutzername und Passwort.</li>
+    <li>Fügen Sie in BUTT den Server mit den Angaben aus der Tabelle oben hinzu und speichern Sie.</li>
+    <li>Klicken Sie auf Verbinden/Abspielen. Das Panel zeigt den DJ live auf dem Sender an.</li>
+    <li>Um zu beenden, trennen Sie die Verbindung im Encoder; der AutoDJ setzt das Programm fort.</li>
+  </ol>
+  <h3>WebDJ (im Browser)</h3>
+  <p>Keine Installation nötig: Öffnen Sie den <b>WebDJ</b> des Senders über das Panel, melden Sie sich mit dem DJ-Benutzernamen und -Passwort an, erlauben Sie das Mikrofon und senden Sie direkt aus dem Browser. Ideal für kurze Auftritte und Tests.</p>
+  <ul>
+    <li><b>DJ-Zeitplan:</b> Sie können jeden DJ auf seine eigenen Tage und Zeiten beschränken.</li>
+    <li><b>Aufzeichnung:</b> Der Sender kann Live-Sendungen aufzeichnen, um sie später herunterzuladen.</li>
+    <li><b>Live-DJ trennen:</b> Über das Panel können Sie den verbundenen DJ bei Bedarf trennen.</li>
+  </ul>
+  <div class="card"><b>DJ kann sich nicht verbinden?</b> Prüfen Sie in dieser Reihenfolge: korrekter Sender-Port (8001, 8002...), Mountpoint auf nur <code>/</code> gesetzt, Benutzername und Passwort des DJ-Kontos (nicht die des Panels) und der in der Firewall des VPS geöffnete Port. Siehe auch <a href="#solucao-de-problemas">Fehlerbehebung</a>.</div>
+</section>
+
+<section id="paginas-publicas">
+  <h2>Öffentliche Seiten</h2>
+  <p>Die öffentliche Seite ist das Schaufenster des Senders für die Hörer, unter <code>/public/SENDERNAME</code>:</p>
+  <ul>
+    <li><b>Player</b> mit Cover, „Läuft jetzt“ und „Als Nächstes“.</li>
+    <li><b>Verlauf</b> der zuletzt gespielten Songs.</li>
+    <li><b>Musikwünsche</b> (falls auf dem Sender aktiviert).</li>
+    <li><b>Programmplan</b> der Sendungen, aus geplanten Playlists und DJs.</li>
+    <li><b>Podcasts</b> und <b>On-Demand</b> (Dateien zum Anhören jederzeit), falls aktiviert.</li>
+    <li><b>Eingebetteter Player</b> für die Website des Senders sowie <code>.pls</code>/<code>.m3u</code>-Playlists zum Öffnen in anderen Playern.</li>
+  </ul>
+  <p>Öffentliche Seiten folgen automatisch der Sprache des Besuchers. Hintergrundbild und Logo kommen aus den Branding-Einstellungen des Senders.</p>
+</section>
+
+<section id="podcasts">
+  <h2>Podcasts</h2>
+  <p>Unter <b>Podcasts</b>, innerhalb des Senders, erstellen Sie Sendungen und veröffentlichen Episoden mit Titel, Beschreibung und Cover. Episoden erscheinen auf der öffentlichen Seite des Senders, damit Hörer sie jederzeit abspielen können, getrennt von der Live-Sendung.</p>
+  <ul>
+    <li>Erstellen Sie den Podcast (Name, Beschreibung, Cover) und fügen Sie Episoden hinzu, indem Sie die Audiodateien hochladen.</li>
+    <li>Aufzeichnungen von Live-Sendungen können später zu Episoden werden.</li>
+  </ul>
+</section>
+
+<section id="pedidos">
+  <h2>Musikwünsche</h2>
+  <p>Wenn Wünsche auf dem Sender aktiviert sind, wünschen sich Hörer einen Song auf der öffentlichen Seite, und er reiht sich in die Warteschlange des AutoDJ ein.</p>
+  <ul>
+    <li>Aktivieren Sie Wünsche in den Sendereinstellungen und wählen Sie aus, aus welchen Playlists Hörer sich Songs wünschen können.</li>
+    <li>Es gibt einen Mindestabstand zwischen Wünschen desselben Hörers, damit niemand die Warteschlange monopolisiert.</li>
+    <li>Ein Wunsch unterbricht keinen Live-DJ: Er wartet, bis der AutoDJ zurückkommt.</li>
+  </ul>
+</section>
+
+<section id="relatorios">
+  <h2>Berichte und Hörer</h2>
+  <p>Unter <b>Berichte</b> verfolgen Sie die Hörerschaft des Senders: Hörer im Zeitverlauf, Sitzungen, meistgespielte Songs und woher die Hörer kommen (<b>Land und Stadt</b>, über die Standortabfrage der öffentlichen IP — keine externe Datenbank zu installieren).</p>
+  <ul>
+    <li>Die Senderübersicht zeigt die gerade verbundenen Hörer, pro Mount.</li>
+    <li>Die Diagramme verwenden die realen, vom Panel gesammelten Daten; ein brandneuer Sender beginnt mit leeren Diagrammen, was normal ist.</li>
+  </ul>
+</section>
+
+<section id="usuarios">
+  <h2>Benutzer, Rollen und Berechtigungen</h2>
+  <p>Unter <b>Verwaltung → Benutzer</b> erstellen Sie Konten für Ihr Team und für Kunden, jedes mit eigener E-Mail-Adresse und eigenem Passwort.</p>
+  <ul>
+    <li><b>Rollen:</b> Wiederverwendbare Berechtigungssätze — zum Beispiel eine Rolle „Kunde“, die nur den eigenen Sender verwaltet: dessen Medien, Playlists, DJs und Berichte, ohne andere Sender oder die Serververwaltung zu sehen.</li>
+    <li><b>Administrator:</b> Voller Zugriff, einschließlich des Erstellens von Sendern und Benutzern. Behalten Sie ihn für sich.</li>
+    <li><b>Profilsprache und Zeitzone:</b> Jeder Benutzer kann die Sprache des Panels (unter den 20) und seine Einstellungen wählen.</li>
+    <li><b>API-Schlüssel:</b> Für Integrationen (Website, App, Automatisierungen), ohne das Kontopasswort zu verwenden. Siehe <a href="#api">API</a>.</li>
+    <li><b>Webhooks:</b> Automatische Benachrichtigungen an andere Systeme, wenn etwas auf dem Sender geschieht (Songwechsel, DJ geht live usw.).</li>
+  </ul>
+  <div class="card"><b>Sicherheit:</b> Teilen Sie niemals das Administratorkonto. Erstellen Sie für jeden Kunden oder DJ ein eigenes Konto mit der passenden Rolle. Das DJ-Passwort ist vom Panel-Passwort getrennt.</div>
+</section>
+
+<section id="backup">
+  <h2>Backup und Wiederherstellung</h2>
+  <p>Unter <b>Verwaltung → Backups</b> erstellen Sie eine Backup-Datei mit der Datenbank und den Medien der Sender und stellen sie bei Bedarf wieder her. Das Format ist <b>mit dem AzuraCast-Backup kompatibel</b>, was es leicht macht, einen Sender vom offiziellen Panel hierher zu migrieren (und zurück, falls Sie das einmal möchten).</p>
+  <ol>
+    <li><b>Erstellen:</b> Erstellen Sie das Backup über das Panel und laden Sie die Datei herunter. Bewahren Sie sie außerhalb des Servers auf (Ihr Computer, Cloud-Speicher, eine andere Festplatte).</li>
+    <li><b>Wiederherstellen:</b> Laden Sie die Backup-Datei über das Panel hoch und warten Sie, bis der Vorgang abgeschlossen ist, bevor Sie die Sender anfassen.</li>
+    <li><b>Routine:</b> Machen Sie ein Backup, bevor Sie das Panel aktualisieren, vor großen Änderungen und regelmäßig, je nachdem, wie aktiv der Sender ist.</li>
+  </ol>
+  <div class="card"><b>Warnung:</b> Ein Backup, das nur innerhalb desselben VPS aufbewahrt wird, schützt Sie nicht, wenn der Server verloren geht. Laden Sie eine Kopie anderswo herunter.</div>
+</section>
+
+<section id="atualizacoes">
+  <h2>Updates</h2>
+  <p>Um das Panel zu aktualisieren, führen Sie <b>denselben Installationsbefehl</b> erneut aus:</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>Das Installationsprogramm erkennt die vorhandene Installation, aktualisiert nur den Code und <b>bewahrt Ihre Daten und Einstellungen</b> (Sender, Medien, Benutzer und die Konfigurationsdatei). Danach startet es den Dienst neu und prüft, ob das Panel hochgekommen ist.</p>
+  <ul>
+    <li>Machen Sie <b>zuerst ein Backup</b>, für alle Fälle.</li>
+    <li>Aktualisieren Sie zu einer Zeit mit wenig Hörern: Die Sendung startet während des Vorgangs neu.</li>
+    <li>Prüfen Sie nach dem Update die Version in der Fußzeile des Panels.</li>
+  </ul>
+</section>
+
+<section id="solucao-de-problemas">
+  <h2>Fehlerbehebung</h2>
+  <div class="card"><b>Der Sender spielt nicht / bleibt stumm:</b> Prüfen Sie, ob der Sender aktiviert ist, ob es Musik unter <b>Medien</b> gibt und ob mindestens eine <b>aktivierte Playlist</b> Songs enthält. Schauen Sie sich die Warteschlange in der Senderübersicht an: Ohne aktive Playlist hat der AutoDJ nichts zu spielen. Wenn ein DJ die Verbindung getrennt hat und die Stille anhält, warten Sie ein paar Sekunden, bis der AutoDJ fortsetzt, oder überspringen Sie den Song über das Panel.</div>
+  <div class="card"><b>DJ/Encoder kann sich nicht verbinden:</b> Prüfen Sie die Server-IP (verwenden Sie nicht die Adresse des Panels über Tunnel/Proxy), den <b>Sender-Port</b> (8001 für den ersten Sender, 8002 für den zweiten...), den Mountpoint, der auf nur <code>/</code> gesetzt ist, und Benutzername/Passwort des <b>DJ-Kontos</b>. Bestätigen Sie außerdem, dass das DJ-Konto aktiviert ist und innerhalb seines erlaubten Zeitplans liegt, falls es einen gibt.</div>
+  <div class="card"><b>Geschlossener Port / Firewall:</b> Panel (8000), DJ (8001 und aufwärts) und SFTP (2022) müssen in der System-Firewall <b>und</b> in der Firewall des VPS-Anbieters geöffnet sein, falls es eine gibt. Klassisches Symptom: Das Panel lädt, aber BUTT bleibt für immer bei „Verbinden“ — fast immer ist der DJ-Port beim Anbieter geschlossen.</div>
+  <div class="card"><b>Ich habe mein Passwort vergessen:</b> Wenn ein anderer Administrator Zugriff hat, kann er Ihr Passwort unter <b>Verwaltung → Benutzer</b> zurücksetzen. DJ-Passwörter werden am DJ-Konto geändert, innerhalb des Senders. Bewahren Sie das Administratorpasswort an einem sicheren Ort auf: Ohne es und ohne einen anderen Administrator muss die Wiederherstellung auf dem Server erfolgen, mit root-Zugriff auf den VPS.</div>
+  <div class="card"><b>Stream gegenüber live verzögert:</b> Eine Verzögerung von wenigen Sekunden (manchmal zehn Sekunden und mehr) ist im Webradio normal, aufgrund der Pufferung des Players und von HLS. Für das Monitoring im Studio/auf der Bühne hören Sie nicht über den Stream: Verwenden Sie den direkten Ton vom Mischpult/Encoder.</div>
+  <div class="card"><b>Öffentlicher Player hat keinen Ton:</b> Der Browser erlaubt Audio erst nach einem Tippen/Klicken auf Play. Wenn es nach einer Live-Sendung stumm wird, pausieren Sie und drücken Sie erneut auf Play, damit der Player sich wieder mit dem Stream verbindet.</div>
+  <div class="card"><b>Song-Cover wird nicht angezeigt:</b> Das Cover ist in der Datei eingebettet. Laden Sie den Song erneut mit Cover hoch oder ersetzen Sie das Cover auf dem Song-Bildschirm. Ohne Cover wird das Senderbild verwendet.</div>
+  <div class="card"><b>Das Panel lädt nicht:</b> Prüfen Sie, ob der Dienst auf dem VPS läuft (<code>systemctl status troco-radios</code>), und schauen Sie sich die Logs an (<code>journalctl -u troco-radios -f</code>). Wenn Sie einen Tunnel/Proxy verwenden, testen Sie auch den direkten Zugriff über die IP auf Port 8000, um ein Panel-Problem von einem Tunnel-Problem zu unterscheiden.</div>
+</section>
+
+<section id="api">
+  <h2>API (für Entwickler)</h2>
+  <p>Das Panel hat eine API, um Websites, Apps und Automatisierungen zu integrieren: Läuft jetzt, Verlauf, Wünsche, Sender und Verwaltung. Die interaktive Dokumentation (Swagger) befindet sich unter <a href="/api/docs">/api/docs</a> auf Ihrem eigenen Panel.</p>
+  <ul>
+    <li>Erstellen Sie einen <b>API-Schlüssel</b> in Ihrem Profil und verwenden Sie ihn in Ihren Aufrufen anstelle des Kontopassworts.</li>
+    <li>Die öffentlichen Adressen des Senders (Player, Stream, „Läuft jetzt“) ermöglichen es Ihnen, Ihre eigene Website und App ohne Anmeldung zu erstellen.</li>
+    <li><b>Webhooks</b> benachrichtigen Ihr System, wenn der Song wechselt oder ein DJ live geht/geht.</li>
+  </ul>
+</section>
+
+</main>
+<footer>Troço Rádios Py · schlankes Webradio-Panel · Open Source (AGPL-3.0), Beta · nicht das offizielle AzuraCast</footer>
+</body>
+</html>

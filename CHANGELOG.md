@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.153 — ajuda própria nos 20 idiomas
+
+- Ajuda/Documentação não vai mais para o site oficial: documentação
+  própria, adaptada da estrutura oficial para este painel (sem o
+  que ele não tem), nos 20 idiomas, no idioma do painel.
+
 ## 2.0.152 — sem software de terceiros + fusos do oficial
 
 - Lista de fusos horários igual à do AzuraCast oficial (só fusos

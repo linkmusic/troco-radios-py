@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troço Rádios Py — Documentatie</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #121212; color: #e8e8e8; line-height: 1.6; }
+  header { background: #f97316; color: #fff; padding: 28px 20px; }
+  header h1 { margin: 0; font-size: 28px; }
+  header p { margin: 6px 0 0; opacity: .92; }
+  nav { background: #1e1e1e; padding: 12px 20px; position: sticky; top: 0; border-bottom: 1px solid #333; }
+  nav a { color: #fb923c; margin: 0 16px 6px 0; text-decoration: none; font-weight: 600; display: inline-block; }
+  nav a:hover { text-decoration: underline; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; }
+  section { margin-bottom: 36px; scroll-margin-top: 90px; }
+  h2 { color: #fb923c; border-bottom: 1px solid #333; padding-bottom: 6px; }
+  h3 { color: #fdba74; }
+  code { background: #262626; padding: 2px 6px; border-radius: 4px; font-size: .92em; word-break: break-all; }
+  pre { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  th, td { border: 1px solid #333; padding: 8px 10px; text-align: left; }
+  th { background: #1e1e1e; color: #fdba74; }
+  .card { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  .card b { color: #fdba74; }
+  a { color: #fb923c; }
+  footer { text-align: center; color: #888; padding: 24px; border-top: 1px solid #333; }
+  @media (max-width: 600px) { header h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Troço Rádios Py — Documentatie</h1>
+  <p>Gids voor het lichte webradiopaneel: installatie, stations, media, afspeellijsten, live uitzenden, openbare pagina's en probleemoplossing.</p>
+</header>
+<nav>
+  <a href="#visao-geral">Overzicht</a>
+  <a href="#instalacao">Installatie</a>
+  <a href="#primeiros-passos">Aan de slag</a>
+  <a href="#estacoes">Stations</a>
+  <a href="#midia">Media</a>
+  <a href="#playlists">Afspeellijsten</a>
+  <a href="#ao-vivo">Live uitzenden</a>
+  <a href="#paginas-publicas">Openbare pagina's</a>
+  <a href="#podcasts">Podcasts</a>
+  <a href="#pedidos">Nummerverzoeken</a>
+  <a href="#relatorios">Rapporten</a>
+  <a href="#usuarios">Gebruikers</a>
+  <a href="#backup">Back-up</a>
+  <a href="#atualizacoes">Updates</a>
+  <a href="#solucao-de-problemas">Probleemoplossing</a>
+  <a href="#api">API</a>
+</nav>
+<main>
+
+<section id="visao-geral">
+  <h2>Overzicht</h2>
+  <p><b>Troço Rádios Py</b> is een licht webradiopaneel gebouwd met <b>Python + SQLite</b>. Het gebruikt geen Docker, MariaDB of Redis: het is één programma met een database in een bestand, ontworpen om op een kleine VPS te draaien — <b>1 CPU en 300 MB RAM</b> kunnen één station comfortabel aan. Voor meerdere stations of meer speelruimte is 512 MB tot 1 GB RAM comfortabeler.</p>
+  <p>Vanuit het paneel maak je stations, upload je muziek, bouw je afspeellijsten en planningen, ga je live met dj's, publiceer je de luisteraarspagina en volg je luisterrapporten — allemaal vanuit de browser.</p>
+  <ul>
+    <li><b>20 talen</b> (dezelfde als de officiële AzuraCast), met elke tekst vertaald. Wissel via de keuzelijst op het inlogscherm of in je profielvoorkeur.</li>
+    <li><b>AutoDJ</b> met rotatie-, geplande en één-keer-per-uur-afspeellijsten, jingles en gesproken tijdsaankondigingen.</li>
+    <li><b>Live uitzenden</b> met een encoder (BUTT, Mixxx, enz.) of WebDJ rechtstreeks in de browser.</li>
+    <li><b>Openbare pagina's</b> met speler, geschiedenis, nummerverzoeken, podcasts, programmering en on-demand.</li>
+    <li><b>MP3/AAC</b>-mounts, <b>HLS</b> en <b>relays op afstand</b>.</li>
+  </ul>
+  <div class="card"><b>Bèta:</b> test voordat je stations van klanten in productie zet, en bewaar back-ups. Troço Rádios Py is een onafhankelijk opensourceproject (AGPL-3.0-licentie) — het is <b>niet de officiële AzuraCast</b> en is er niet mee verbonden. De interface voelt vertrouwd als je de officiële hebt gebruikt, maar de motor eronder is anders en veel lichter.</div>
+  <h3>Gebruikte poorten</h3>
+  <table>
+    <tr><th>Poort</th><th>Gebruik</th></tr>
+    <tr><td><code>8000</code></td><td>Paneel, openbare pagina's en HTTP-streams</td></tr>
+    <tr><td><code>8001</code> en hoger</td><td>Live encoder/dj — één poort per station (het eerste gebruikt 8001, het tweede 8002, enzovoort)</td></tr>
+    <tr><td><code>2022</code></td><td>SFTP voor het uploaden van media</td></tr>
+  </table>
+  <p>Deze poorten moeten openstaan in de firewall van de VPS (en in de externe firewall van je provider, als die er is) zodat het paneel laadt, dj's kunnen verbinden en SFTP werkt.</p>
+</section>
+
+<section id="instalacao">
+  <h2>Installatie</h2>
+  <p>De installatie is <b>één commando</b> op een <b>Ubuntu- of Debian</b>-server, als root:</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>Het installatieprogramma bereidt het systeem voor (Python, FFmpeg en alles wat verder nodig is), installeert het paneel in <code>/opt/troco-radios-py</code>, maakt de service <code>troco-radios</code> aan (die automatisch start als de server opstart) en toont aan het einde het toegangsadres.</p>
+  <h3>Eerste toegang: installatiescherm</h3>
+  <p>Er is geen standaardaccount of -wachtwoord. De eerste keer dat je het paneeladres in je browser opent, krijg je het <b>installatiescherm</b> (<code>/setup</code>), net als bij de officiële AzuraCast:</p>
+  <ol>
+    <li>Kies je <b>taal</b> in de keuzelijst in de hoek van het scherm, als je wilt.</li>
+    <li>Maak je <b>beheerdersaccount</b> aan: je naam, je e-mailadres en een eigen wachtwoord (minstens 8 tekens).</li>
+    <li>Vul je <b>eerste station</b> in: naam, beschrijving (optioneel) en tijdzone.</li>
+    <li>Klik op <b>Account en station aanmaken</b>. Je komt op het inlogscherm en logt in met het e-mailadres en wachtwoord die je net hebt aangemaakt.</li>
+  </ol>
+  <div class="card"><b>Belangrijk:</b> doe deze eerste toegang direct na de installatie. Totdat iemand het beheerdersaccount aanmaakt, ziet iedereen die het adres opent het installatiescherm.</div>
+  <h3>HTTPS</h3>
+  <p>Het paneel zelf antwoordt via HTTP op poort 8000. Om het op internet te tonen met een mooi adres en een slotje, zet je er een <b>reverse proxy</b> (Caddy of Nginx) of een <b>Cloudflare-tunnel</b> voor. Het paneel heeft ingebouwde ondersteuning voor de Cloudflare-tunnel, <b>standaard uitgeschakeld</b>: die gaat alleen aan als je hem inschakelt met <code>ENABLE_TUNNEL=1</code> in de configuratie en je tunneltoken opgeeft.</p>
+  <p>Onthoud dat de <b>dj-encoder</b> (poort 8001 en hoger) en <b>SFTP</b> (2022) rechtstreeks verbinden met het IP-adres van de server — ze gaan niet via de tunnel of de paneelproxy.</p>
+</section>
+
+<section id="primeiros-passos">
+  <h2>Aan de slag</h2>
+  <p>Na het inloggen is de kortste weg om je station te horen spelen:</p>
+  <ol>
+    <li><b>Controleer het station</b> dat tijdens de installatie is aangemaakt (naam, tijdzone en beschrijving) onder <b>Stationinstellingen bewerken</b>. Om nog een station aan te maken, gebruik je <b>Beheer → Stations → Station toevoegen</b>.</li>
+    <li><b>Upload je muziek</b> onder <b>Media</b> (sleep de bestanden ernaartoe) of via <b>SFTP</b> op poort 2022 als het veel bestanden zijn.</li>
+    <li><b>Maak een afspeellijst</b> onder <b>Afspeellijsten</b>, voeg de nummers toe en laat hem ingeschakeld. De afspeellijst voedt de AutoDJ.</li>
+    <li><b>Controleer de wachtrij</b> in het stationoverzicht: “Nu speelt” en “Hierna” laten zien wat er in de lucht is. Gebruik <b>Nummer overslaan</b> als dat nodig is.</li>
+    <li><b>Deel de openbare pagina</b> (<code>/public/STATION-NAME</code>) met je luisteraars, of kopieer de directe streamlink uit de mounts van het station.</li>
+  </ol>
+  <div class="card"><b>Tip:</b> begin met één standaardafspeellijst met je belangrijkste muziek. Voeg later, in je eigen tempo, jingles, tijdsaankondigingen en geplande afspeellijsten voor je programma's toe.</div>
+</section>
+
+<section id="estacoes">
+  <h2>Stations</h2>
+  <p>Elke radiozender is een <b>station</b>, met eigen media, afspeellijsten, dj's, openbare pagina en rapporten. Eén paneel kan meerdere stations hosten, elk met een eigen dj-poort (8001, 8002, ...).</p>
+  <ul>
+    <li><b>Naam en korte naam:</b> de naam verschijnt in het paneel en op de openbare pagina; de korte naam wordt het adres (<code>/public/my-radio</code>) en het streampad. Vermijd het wijzigen van de korte naam nadat je links hebt gedeeld.</li>
+    <li><b>Tijdzone:</b> kies de tijdzone van het station uit de lijst (dezelfde als de officiële AzuraCast). Geplande afspeellijsten, dj-roosters en rapporten gebruiken deze tijdzone.</li>
+    <li><b>Beschrijving en genre:</b> getoond op de openbare pagina en handig in radiogidsen.</li>
+    <li><b>Mounts:</b> de uitzendpunten van het station (MP3/AAC met verschillende bitrates) staan in het uitzendgedeelte van het station. Daar komen de streamlinks voor websites, apps en portalen vandaan.</li>
+    <li><b>HLS:</b> HLS-streaming kan per station worden ingeschakeld, voor spelers en apps die dat formaat verkiezen.</li>
+    <li><b>Relays op afstand:</b> je kunt de stream van een ander station/server heruitzenden als stationsbron.</li>
+    <li><b>Huisstijl:</b> achtergrond en standaardbeeld (logo) voor de openbare pagina. Nummers zonder hoes gebruiken dit beeld; zonder stationsbeeld wordt het paneelbeeld gebruikt.</li>
+  </ul>
+  <div class="card"><b>CPU besparen:</b> crossfade, AutoCue en ReplayGain zijn in dit paneel <b>bewust uitgeschakeld</b>, zodat het station licht draait op een kleine VPS. Overgangen tussen nummers zijn schoon en direct.</div>
+</section>
+
+<section id="midia">
+  <h2>Media (muziek en bestanden)</h2>
+  <p><b>Media</b> bevat de audiobestanden van het station, georganiseerd in mappen.</p>
+  <h3>Uploaden via het paneel</h3>
+  <ol>
+    <li>Open het station en ga naar <b>Media</b>.</li>
+    <li>Sleep de bestanden naar het scherm, of klik op uploaden en kies de bestanden.</li>
+    <li>Wacht tot de upload klaar is. Titel, artiest en hoes die in het bestand zijn ingebed, worden automatisch gelezen.</li>
+  </ol>
+  <h3>Uploaden via SFTP (veel bestanden)</h3>
+  <p>Om een hele bibliotheek te uploaden, gebruik je een SFTP-programma (FileZilla, WinSCP, enz.):</p>
+  <table>
+    <tr><th>Veld</th><th>Waarde</th></tr>
+    <tr><td>Server</td><td>IP-adres of adres van de VPS</td></tr>
+    <tr><td>Poort</td><td><code>2022</code></td></tr>
+    <tr><td>Gebruikersnaam en wachtwoord</td><td>Het SFTP-account dat in het paneel voor het station is aangemaakt</td></tr>
+  </table>
+  <p>Upload de bestanden naar de stationsmap en controleer ze daarna onder <b>Media</b> in het paneel. Vergeet niet poort 2022 in de firewall te openen.</p>
+  <ul>
+    <li><b>Mappen:</b> maak mappen om georganiseerd te blijven (bijvoorbeeld “Jaren 80”, “Jingles”) en voeg een hele map in één keer toe aan een afspeellijst.</li>
+    <li><b>Bewerken:</b> titel, artiest, album, hoes en de afspeellijsten van elk nummer kunnen in het paneel worden aangepast.</li>
+    <li><b>Hoes:</b> komt ingebed in het bestand; je kunt hem vervangen op het nummerscherm. Zonder hoes wordt het stationsbeeld getoond.</li>
+  </ul>
+</section>
+
+<section id="playlists">
+  <h2>Afspeellijsten en planning</h2>
+  <p><b>Afspeellijsten</b> vertellen de AutoDJ wat er moet spelen. Onder <b>Afspeellijsten</b> maak en bewerk je ze:</p>
+  <ul>
+    <li><b>Rotatie (standaard):</b> speelt altijd; het is de basis van de muziekprogrammering.</li>
+    <li><b>Gepland:</b> speelt alleen op de gemarkeerde dagen en tijden (in de tijdzone van het station) — programma's, nieuws, kerkdiensten, enz.</li>
+    <li><b>Eén keer per uur:</b> komt op een vaste minuut van elk uur — ideaal voor stationsidentificatie en reclame.</li>
+    <li><b>Verzoeken:</b> de afspeellijst waaruit luisteraars nummers kunnen aanvragen op de openbare pagina.</li>
+    <li><b>Jingles:</b> korte audioclips die tussen nummers spelen, met de frequentie die je instelt.</li>
+    <li><b>Gesproken tijdsaankondiging:</b> het paneel kondigt de huidige tijd met een stem aan tussen de nummers, zodat je geen 24 bestanden hoeft op te nemen.</li>
+  </ul>
+  <h3>Volgorde en herhaling</h3>
+  <ul>
+    <li><b>Shuffelen:</b> zet de nummers in willekeurige volgorde. <b>Opeenvolgend:</b> speelt in lijstvolgorde — goed voor opgenomen programma's in genummerde delen.</li>
+    <li><b>Dubbelen vermijden:</b> als dit aanstaat, vermijdt de AutoDJ hetzelfde nummer (en dezelfde artiest) twee keer achter elkaar.</li>
+    <li><b>Gewicht:</b> een afspeellijst met een hoger gewicht verschijnt vaker in de rotatie.</li>
+  </ul>
+  <h3>Wachtrij en “hierna”</h3>
+  <p>In het stationoverzicht zie je wat er <b>nu speelt</b>, de <b>wachtrij</b> met komende nummers en de knop <b>Nummer overslaan</b>. Wijzigingen in afspeellijsten gelden voor de volgende nummers in de wachtrij; het nummer dat al speelt wordt niet afgebroken.</p>
+  <div class="card"><b>Programma in de lucht:</b> vermijd het bewerken van afspeellijsten, het legen van de wachtrij of het herstarten van de uitzending terwijl een programma live is of er luisteraars verbonden zijn. Doe je aanpassingen vooraf en laat de wachtrij lopen.</div>
+</section>
+
+<section id="ao-vivo">
+  <h2>Live uitzenden (dj's en encoder)</h2>
+  <p>Om een dj live te laten gaan, maak je eerst zijn account aan onder <b>Streamer-/dj-accounts</b> binnen het station, met een eigen gebruikersnaam en wachtwoord. Wanneer de dj verbindt, neemt hij de uitzending over en pauzeert de AutoDJ; wanneer hij de verbinding verbreekt, hervat de AutoDJ vanzelf.</p>
+  <h3>Live gaan met een encoder (BUTT, Mixxx, enz.)</h3>
+  <p>Configureer in je uitzendsoftware een <b>Icecast</b>-server (Shoutcast wordt ook geaccepteerd) als volgt:</p>
+  <table>
+    <tr><th>Veld</th><th>Waarde</th></tr>
+    <tr><td>Server / adres</td><td>IP-adres van de VPS (niet het paneel- of tunneladres)</td></tr>
+    <tr><td>Poort</td><td>De dj-poort van het station: <code>8001</code> voor het eerste station, <code>8002</code> voor het tweede, enzovoort</td></tr>
+    <tr><td>Mountpunt</td><td><code>/</code> (alleen de slash)</td></tr>
+    <tr><td>Gebruikersnaam</td><td>Gebruikersnaam van het dj-account dat in het paneel is aangemaakt</td></tr>
+    <tr><td>Wachtwoord</td><td>Wachtwoord van het dj-account</td></tr>
+    <tr><td>Formaat</td><td>MP3 of AAC, met je voorkeursbitrate (bijvoorbeeld MP3 128 kbps)</td></tr>
+  </table>
+  <ol>
+    <li>Maak het dj-account aan in het paneel en noteer gebruikersnaam en wachtwoord.</li>
+    <li>Voeg in BUTT de server toe met de gegevens uit de tabel hierboven en sla op.</li>
+    <li>Klik op verbinden/play. Het paneel toont de dj live op het station.</li>
+    <li>Om te stoppen, verbreek je de verbinding in de encoder; de AutoDJ hervat de programmering.</li>
+  </ol>
+  <h3>WebDJ (in de browser)</h3>
+  <p>Geen installatie nodig: open de <b>WebDJ</b> van het station vanuit het paneel, log in met de gebruikersnaam en het wachtwoord van de dj, sta de microfoon toe en zend rechtstreeks vanuit de browser uit. Geweldig voor snelle optredens en tests.</p>
+  <ul>
+    <li><b>Dj-rooster:</b> je kunt elke dj beperken tot zijn eigen dagen en tijden.</li>
+    <li><b>Opname:</b> het station kan live-uitzendingen opnemen om later te downloaden.</li>
+    <li><b>Een live dj eruit gooien:</b> vanuit het paneel kun je de verbonden dj loskoppelen als dat nodig is.</li>
+  </ul>
+  <div class="card"><b>Kan de dj geen verbinding maken?</b> Controleer in deze volgorde: juiste stationspoort (8001, 8002...), mount ingesteld op alleen <code>/</code>, gebruikersnaam en wachtwoord van het dj-account (niet die van het paneel), en de poort open in de firewall van de VPS. Zie ook <a href="#solucao-de-problemas">Probleemoplossing</a>.</div>
+</section>
+
+<section id="paginas-publicas">
+  <h2>Openbare pagina's</h2>
+  <p>De openbare pagina is de etalage van het station voor luisteraars, op <code>/public/STATION-NAME</code>:</p>
+  <ul>
+    <li><b>Speler</b> met hoes, “nu speelt” en “hierna”.</li>
+    <li><b>Geschiedenis</b> van de meest recent gespeelde nummers.</li>
+    <li><b>Nummerverzoeken</b> (als ingeschakeld op het station).</li>
+    <li><b>Programmering</b> van de uitzendingen, uit geplande afspeellijsten en dj's.</li>
+    <li><b>Podcasts</b> en <b>on-demand</b> (bestanden om op elk moment te beluisteren), als ingeschakeld.</li>
+    <li><b>Ingesloten speler</b> om op de stationswebsite te zetten, plus <code>.pls</code>/<code>.m3u</code>-afspeellijsten om in andere spelers te openen.</li>
+  </ul>
+  <p>Openbare pagina's volgen automatisch de taal van de bezoeker. Achtergrondbeeld en logo komen uit de huisstijlinstellingen van het station.</p>
+</section>
+
+<section id="podcasts">
+  <h2>Podcasts</h2>
+  <p>Onder <b>Podcasts</b>, binnen het station, maak je programma's en publiceer je afleveringen met titel, beschrijving en hoes. Afleveringen verschijnen op de openbare pagina van het station zodat luisteraars ze op elk moment kunnen afspelen, los van de live-uitzending.</p>
+  <ul>
+    <li>Maak de podcast aan (naam, beschrijving, hoes) en voeg afleveringen toe door de audiobestanden te uploaden.</li>
+    <li>Opnames van liveprogramma's kunnen later afleveringen worden.</li>
+  </ul>
+</section>
+
+<section id="pedidos">
+  <h2>Nummerverzoeken</h2>
+  <p>Met verzoeken ingeschakeld op het station vragen luisteraars een nummer aan vanaf de openbare pagina en komt het in de wachtrij van de AutoDJ.</p>
+  <ul>
+    <li>Schakel verzoeken in bij de stationinstellingen en kies uit welke afspeellijsten luisteraars kunnen aanvragen.</li>
+    <li>Er is een minimuminterval tussen verzoeken van dezelfde luisteraar, zodat niemand de wachtrij monopoliseert.</li>
+    <li>Een verzoek onderbreekt geen live dj: het wacht tot de AutoDJ terugkomt.</li>
+  </ul>
+</section>
+
+<section id="relatorios">
+  <h2>Rapporten en luisteraars</h2>
+  <p>Onder <b>Rapporten</b> volg je het publiek van het station: luisteraars in de tijd, sessies, meest gespeelde nummers en waar luisteraars vandaan komen (<b>land en stad</b>, via de openbare IP-locatiezoekopdracht — geen externe database om te installeren).</p>
+  <ul>
+    <li>Het stationoverzicht toont de luisteraars die op dit moment verbonden zijn, per mount.</li>
+    <li>Grafieken gebruiken de echte gegevens die het paneel verzamelt; een gloednieuw station begint met lege grafieken, dat is normaal.</li>
+  </ul>
+</section>
+
+<section id="usuarios">
+  <h2>Gebruikers, rollen en rechten</h2>
+  <p>Onder <b>Beheer → Gebruikers</b> maak je accounts aan voor je team en voor klanten, elk met een eigen e-mailadres en wachtwoord.</p>
+  <ul>
+    <li><b>Rollen:</b> herbruikbare rechtensets — bijvoorbeeld een rol “Klant” die alleen het eigen station beheert: de media, afspeellijsten, dj's en rapporten ervan, zonder andere stations of serverbeheer te zien.</li>
+    <li><b>Beheerder:</b> volledige toegang, inclusief het aanmaken van stations en gebruikers. Houd die voor jezelf.</li>
+    <li><b>Profieltaal en tijdzone:</b> elke gebruiker kan de paneeltaal (uit de 20) en zijn voorkeuren kiezen.</li>
+    <li><b>API-sleutels:</b> voor integraties (website, app, automatiseringen) zonder het accountwachtwoord te gebruiken. Zie <a href="#api">API</a>.</li>
+    <li><b>Webhooks:</b> automatische meldingen aan andere systemen wanneer er iets op het station gebeurt (nummer wisselt, dj gaat live, enz.).</li>
+  </ul>
+  <div class="card"><b>Beveiliging:</b> deel het beheerdersaccount nooit. Maak voor elke klant of dj een eigen account aan met de juiste rol. Het dj-wachtwoord staat los van het paneelwachtwoord.</div>
+</section>
+
+<section id="backup">
+  <h2>Back-up en herstel</h2>
+  <p>Onder <b>Beheer → Back-ups</b> genereer je een back-upbestand met de database en de media van de stations, en herstel je het wanneer nodig. Het formaat is <b>compatibel met de AzuraCast-back-up</b>, wat het gemakkelijk maakt om een station van het officiële paneel hierheen te migreren (en terug, als je dat ooit wilt).</p>
+  <ol>
+    <li><b>Aanmaken:</b> genereer de back-up vanuit het paneel en download het bestand. Bewaar het buiten de server (je computer, cloudopslag, een andere schijf).</li>
+    <li><b>Herstellen:</b> upload het back-upbestand via het paneel en wacht tot het proces klaar is voordat je de stations aanraakt.</li>
+    <li><b>Routine:</b> maak een back-up vóór het updaten van het paneel, vóór grote wijzigingen, en regelmatig afhankelijk van hoe druk het station is.</li>
+  </ol>
+  <div class="card"><b>Waarschuwing:</b> een back-up die alleen in dezelfde VPS wordt bewaard, beschermt je niet als de server verloren gaat. Download een kopie elders.</div>
+</section>
+
+<section id="atualizacoes">
+  <h2>Updates</h2>
+  <p>Om het paneel te updaten, voer je <b>hetzelfde installatiecommando</b> opnieuw uit:</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/install.sh | sudo bash</code></pre>
+  <p>Het installatieprogramma herkent de bestaande installatie, werkt alleen de code bij en <b>bewaart je gegevens en instellingen</b> (stations, media, gebruikers en het configuratiebestand). Daarna herstart het de service en controleert het of het paneel weer draait.</p>
+  <ul>
+    <li>Maak eerst een <b>back-up</b>, voor de zekerheid.</li>
+    <li>Update op een rustig luistermoment: de uitzending herstart tijdens het proces.</li>
+    <li>Controleer de versie in de voettekst van het paneel na het updaten.</li>
+  </ul>
+</section>
+
+<section id="solucao-de-problemas">
+  <h2>Probleemoplossing</h2>
+  <div class="card"><b>Het station speelt niet / blijft stil:</b> controleer of het station ingeschakeld is, of er muziek onder <b>Media</b> staat en of minstens één <b>ingeschakelde afspeellijst</b> nummers heeft. Kijk naar de wachtrij in het stationoverzicht: zonder actieve afspeellijst heeft de AutoDJ niets om te spelen. Als een dj de verbinding verbrak en de stilte aanhoudt, wacht een paar seconden tot de AutoDJ hervat of sla het nummer over vanuit het paneel.</div>
+  <div class="card"><b>Dj/encoder kan geen verbinding maken:</b> controleer het IP-adres van de server (gebruik niet het paneeladres via tunnel/proxy), de <b>stationspoort</b> (8001 voor het eerste station, 8002 voor het tweede...), de mount ingesteld op alleen <code>/</code>, en gebruikersnaam/wachtwoord van het <b>dj-account</b>. Bevestig ook dat het dj-account ingeschakeld is en binnen het toegestane rooster valt, als dat er is.</div>
+  <div class="card"><b>Gesloten poort / firewall:</b> paneel (8000), dj (8001 en hoger) en SFTP (2022) moeten openstaan in de systeemfirewall <b>en</b> in de firewall van de VPS-provider, als die er is. Klassiek symptoom: het paneel laadt, maar BUTT blijft eeuwig “verbinden” — bijna altijd de dj-poort die bij de provider dichtstaat.</div>
+  <div class="card"><b>Ik ben mijn wachtwoord vergeten:</b> als een andere beheerder toegang heeft, kan die je wachtwoord opnieuw instellen onder <b>Beheer → Gebruikers</b>. Dj-wachtwoorden worden gewijzigd op het dj-account, binnen het station. Bewaar het beheerderswachtwoord op een veilige plek: zonder dat en zonder een andere beheerder moet het herstel op de server gebeuren, met root-toegang tot de VPS.</div>
+  <div class="card"><b>Stream vertraagd ten opzichte van live:</b> een vertraging van enkele seconden (soms tientallen seconden) is normaal bij webradio, door buffering van de speler en HLS. Luister voor studio-/podiummonitoring niet via de stream: gebruik het directe geluid van de mixer/encoder.</div>
+  <div class="card"><b>Openbare speler heeft geen geluid:</b> de browser staat audio alleen toe na een tik/klik op play. Als het stil wordt na een liveprogramma, pauzeer en druk opnieuw op play zodat de speler opnieuw verbinding maakt met de stream.</div>
+  <div class="card"><b>Hoes van het nummer verschijnt niet:</b> de hoes komt ingebed in het bestand. Upload het nummer opnieuw met hoes of vervang de hoes op het nummerscherm. Zonder hoes wordt het stationsbeeld gebruikt.</div>
+  <div class="card"><b>Het paneel laadt niet:</b> controleer of de service draait op de VPS (<code>systemctl status troco-radios</code>) en bekijk de logs (<code>journalctl -u troco-radios -f</code>). Als je een tunnel/proxy gebruikt, test ook de directe toegang via het IP-adres op poort 8000 om een paneelprobleem van een tunnelprobleem te onderscheiden.</div>
+</section>
+
+<section id="api">
+  <h2>API (voor ontwikkelaars)</h2>
+  <p>Het paneel heeft een API om websites, apps en automatiseringen te integreren: nu speelt, geschiedenis, verzoeken, stations en beheer. De interactieve documentatie (Swagger) staat op <a href="/api/docs">/api/docs</a> in je eigen paneel.</p>
+  <ul>
+    <li>Maak een <b>API-sleutel</b> aan in je profiel en gebruik die in je aanroepen in plaats van het accountwachtwoord.</li>
+    <li>De openbare adressen van het station (speler, stream, “nu speelt”) laten je je eigen website en app bouwen zonder in te loggen.</li>
+    <li><b>Webhooks</b> waarschuwen je systeem wanneer het nummer wisselt of een dj live gaat/vertrekt.</li>
+  </ul>
+</section>
+
+</main>
+<footer>Troço Rádios Py · licht webradiopaneel · open source (AGPL-3.0), bèta · niet de officiële AzuraCast</footer>
+</body>
+</html>

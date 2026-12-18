@@ -311,27 +311,69 @@ app.add_middleware(_SettingsMiddleware)
 # O router oficial vem antes: /login e /dashboard precisam casar antes
 # do curinga /{mount_name} do routes.router. Os adaptadores da API oficial
 # (/api/station/...) também vão antes, pelo mesmo motivo.
-# Ajuda/Documentação (/docs): igual ao AzuraCast oficial, abre a
-# documentação oficial.
+# Ajuda/Documentação (/docs): documentação própria, adaptada da
+# estrutura oficial para o nosso painel (o nosso não tem tudo do
+# oficial, então não manda para o site deles).
 # Tem que vir ANTES do routes.router: o curinga /{mount_name} dele casa
 # com "/docs" e devolveria "Mount point não encontrado" antes de chegar
 # aqui. Os links de ajuda do painel apontam para /docs/... (ex.:
 # /docs/user-guide/streaming-software/); cada um cai na seção certa.
+_DOCS_ANCHORS = {
+    "getting-started/updates": "atualizacoes",
+    "getting-started/updates/release-channels": "atualizacoes",
+    "getting-started/installation": "instalacao",
+    "user-guide/playlists/advanced": "playlists",
+    "user-guide/playlists": "playlists",
+    "user-guide/streaming-software": "ao-vivo",
+    "user-guide/stations": "estacoes",
+    "user-guide/media": "midia",
+    "user-guide/public-pages": "paginas-publicas",
+    "user-guide/podcasts": "podcasts",
+    "user-guide/requests": "pedidos",
+    "user-guide/reports": "relatorios",
+    "user-guide/users": "usuarios",
+    "user-guide/backup": "backup",
+    "help/optimizing": "solucao-de-problemas",
+    "help/troubleshooting": "solucao-de-problemas",
+}
+
+
+def _docs_file(request):
+    # Documentação própria, adaptada do oficial para o nosso painel:
+    # português para pt_*, inglês para os demais idiomas.
+    from i18n import resolve_locale
+    locale = resolve_locale(request)
+    # Ajuda/documentação nos 20 idiomas do painel.
+    name = {
+        "pt_BR": "docs_pt.html", "pt_PT": "docs_pt-pt.html",
+        "en_US": "docs_en.html", "es_ES": "docs_es.html",
+        "de_DE": "docs_de.html", "fr_FR": "docs_fr.html",
+        "it_IT": "docs_it.html", "nl_NL": "docs_nl.html",
+        "pl_PL": "docs_pl.html", "cs_CZ": "docs_cs.html",
+        "el_GR": "docs_el.html", "hu_HU": "docs_hu.html",
+        "nb_NO": "docs_nb.html", "sv_SE": "docs_sv.html",
+        "tr_TR": "docs_tr.html", "ru_RU": "docs_ru.html",
+        "uk_UA": "docs_uk.html", "ja_JP": "docs_ja.html",
+        "ko_KR": "docs_ko.html", "zh_CN": "docs_zh.html",
+    }.get(locale, "docs_en.html")
+    path = BASE / "app" / name
+    if not path.exists():
+        path = BASE / "app" / "docs_pt.html"
+    return FileResponse(path, media_type="text/html")
+
+
 @app.get("/docs", include_in_schema=False)
-def docs_index():
-    # Igual ao AzuraCast oficial: Ajuda/Documentação abre a
-    # documentação oficial.
-    from fastapi.responses import RedirectResponse
-    return RedirectResponse("https://www.azuracast.com/docs/",
-                            status_code=302)
+def docs_index(request: Request):
+    return _docs_file(request)
 
 
 @app.get("/docs/{path:path}", include_in_schema=False)
-def docs_page(path: str):
-    from fastapi.responses import RedirectResponse
-    return RedirectResponse(
-        f"https://www.azuracast.com/docs/{path.lstrip('/')}",
-        status_code=302)
+def docs_page(request: Request, path: str):
+    anchor = _DOCS_ANCHORS.get(path.rstrip("/"), "")
+    if anchor:
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse(f"/docs#{anchor}", status_code=302)
+    return _docs_file(request)
 
 
 app.include_router(oficial.router)
