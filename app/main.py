@@ -1,6 +1,7 @@
 """Aplicação principal do Troço Rádios (Python + FastAPI)."""
 
 import html as _html
+import json as _json
 import os
 import secrets
 from pathlib import Path
@@ -16,7 +17,9 @@ import oficial_api
 import public_pages
 import routes
 from assets import ensure_assets
-from auth import hash_password, migrate_api_keys_to_hash
+from api_messages import translate_api_message
+from auth import get_user_by_token, hash_password, migrate_api_keys_to_hash
+from i18n import html_lang, resolve_locale
 from database import get_conn, get_settings, init_db, setting_bool
 from logbuffer import install_log_buffer, set_debug_mode
 from source import source_app
@@ -30,7 +33,7 @@ app = FastAPI(title="Troço Rádios", docs_url="/api/docs",
               redoc_url="/api/redoc")
 
 
-def _error_html(status: int, detail: str) -> str:
+def _error_html(status: int, detail: str, locale: str = 'pt_BR') -> str:
     """Página de erro na identidade Troço (preto + laranja).
 
     Sem ela, abrir um endereço errado no navegador mostrava o JSON
@@ -45,9 +48,10 @@ def _error_html(status: int, detail: str) -> str:
         site_name = "Troço Rádios"
     titles = {404: "Página não encontrada", 403: "Acesso negado",
               500: "Erro interno", 503: "Serviço indisponível"}
-    title = titles.get(status, "Erro")
+    title = translate_api_message(titles.get(status, "Erro"), locale)
+    detail = translate_api_message(detail, locale)
     return f"""<!DOCTYPE html>
-<html lang="pt-BR" data-bs-theme="dark">
+<html lang="{html_lang(locale)}" data-bs-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -90,28 +94,52 @@ def _wants_html(request: Request) -> bool:
             and not request.url.path.startswith("/api/"))
 
 
+def _request_locale(request: Request) -> str:
+    """Idioma das mensagens: preferência do usuário logado, senão
+    ?lang=/cookie/Accept-Language/TROCO_LOCALE."""
+    try:
+        token = request.cookies.get("azura_token") or ""
+        auth = request.headers.get("authorization", "")
+        if auth.startswith("Bearer "):
+            token = auth[7:].strip()
+        user = get_user_by_token(token) if token else None
+        if user:
+            pref = get_settings().get(f"user:{user['id']}:locale")
+            if pref:
+                return resolve_locale(request, pref)
+    except Exception:
+        pass
+    return resolve_locale(request)
+
+
 @app.exception_handler(StarletteHTTPException)
 async def _http_error(request: Request, exc: StarletteHTTPException):
+    locale = _request_locale(request)
     if _wants_html(request) and exc.status_code >= 400:
         detail = (exc.detail if isinstance(exc.detail, str)
                   else "Algo deu errado.")
-        return HTMLResponse(_error_html(exc.status_code, detail),
+        return HTMLResponse(_error_html(exc.status_code, detail, locale),
                             status_code=exc.status_code,
                             headers=getattr(exc, "headers", None))
-    return JSONResponse({"detail": exc.detail},
+    detail = exc.detail
+    if isinstance(detail, str):
+        detail = translate_api_message(detail, locale)
+    return JSONResponse({"detail": detail},
                         status_code=exc.status_code,
                         headers=getattr(exc, "headers", None))
 
 
 @app.exception_handler(Exception)
 async def _server_error(request: Request, exc: Exception):
+    locale = _request_locale(request)
     if _wants_html(request):
         return HTMLResponse(
             _error_html(500, "Algo deu errado no servidor. "
-                             "Tente de novo em instantes."),
+                             "Tente de novo em instantes.", locale),
             status_code=500)
-    return JSONResponse({"detail": "Internal Server Error"},
-                        status_code=500)
+    return JSONResponse(
+        {"detail": translate_api_message("Internal Server Error", locale)},
+        status_code=500)
 class _SettingsMiddleware:
     """Efeitos reais de api_access_control e always_use_ssl.
 
@@ -208,6 +236,76 @@ class _SettingsMiddleware:
         await self.app(scope, receive, send_with_settings)
 
 
+
+class _LocaleMiddleware:
+    """Traduz message/formatted_message/detail das respostas JSON da
+    API para o idioma do usuário/visitante. Só mexe em JSON pequeno
+    de /api/; stream de áudio e downloads passam direto."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not (scope.get("path") or "") \
+                .startswith("/api/"):
+            await self.app(scope, receive, send)
+            return
+        request = Request(scope)
+        locale = _request_locale(request)
+        if locale.startswith("pt"):
+            await self.app(scope, receive, send)
+            return
+        start = None
+        body = b""
+
+        async def capture(message):
+            nonlocal start, body
+            if message["type"] == "http.response.start":
+                start = message
+                return
+            if message["type"] == "http.response.body":
+                body += message.get("body") or b""
+                if message.get("more_body"):
+                    return
+                headers = {k.decode("latin-1").lower():
+                           v.decode("latin-1")
+                           for k, v in start.get("headers") or []}
+                if ("application/json" in headers.get("content-type", "")
+                        and 0 < len(body) <= 2_000_000):
+                    try:
+                        data = _json.loads(body)
+
+                        def walk(node):
+                            if isinstance(node, dict):
+                                return {
+                                    k: (translate_api_message(v, locale)
+                                        if k in ("message",
+                                                 "formatted_message",
+                                                 "detail")
+                                        and isinstance(v, str)
+                                        else walk(v))
+                                    for k, v in node.items()}
+                            if isinstance(node, list):
+                                return [walk(item) for item in node]
+                            return node
+
+                        body = _json.dumps(
+                            walk(data), ensure_ascii=False).encode()
+                    except Exception:
+                        pass
+                new_headers = [(k, v) for k, v in start.get("headers") or []
+                               if k.lower() != b"content-length"]
+                new_headers.append(
+                    (b"content-length", str(len(body)).encode()))
+                await send({**start, "headers": new_headers})
+                await send({"type": "http.response.body", "body": body})
+                return
+            await send(message)
+
+        await self.app(scope, receive, capture)
+
+
+app.add_middleware(_LocaleMiddleware)
 app.add_middleware(_SettingsMiddleware)
 # O router oficial vem antes: /login e /dashboard precisam casar antes
 # do curinga /{mount_name} do routes.router. Os adaptadores da API oficial

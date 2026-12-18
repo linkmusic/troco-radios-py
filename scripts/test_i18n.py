@@ -50,5 +50,14 @@ check("Accept-Language fr",
 check("padrão sem request é pt_BR ou TROCO_LOCALE",
       resolve_locale() in ("pt_BR", "en_US", "es_ES"))
 
+from api_messages import translate_api_message as _tam  # noqa: E402
+check("API EN", _tam("Estação não encontrada", "en_US") == "Station not found")
+check("API ES", _tam("Sem permissão", "es_ES") == "Sin permiso")
+check("API DE central", _tam("Sem permissão", "de_DE") == "Keine Berechtigung")
+check("API JA central", _tam("Música não encontrada", "ja_JP") == "曲が見つかりません")
+check("API padrão fuso EN",
+      _tam("Fuso horário inválido: X/Y", "en_US") == "Invalid timezone: X/Y")
+check("API PT intacto", _tam("Sem permissão", "pt_BR") == "Sem permissão")
+
 print(f"\n{ok}/{ok + fail} testes de i18n passaram")
 sys.exit(1 if fail else 0)

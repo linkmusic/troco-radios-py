@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.146 — mensagens da API no idioma do usuário
+
+- Erros e pop-ups da API agora saem no idioma escolhido:
+  inglês e espanhol com todas as mensagens conhecidas traduzidas;
+  os demais idiomas com as mensagens centrais (permissão, não
+  encontrado, inválido etc.) e o restante em inglês.
+- O idioma vem da preferência do usuário logado ou, para
+  visitantes, de `?lang=`, cookie ou navegador.
+- Página de erro do navegador também traduzida.
+
 ## 2.0.145 — todos os idiomas do AzuraCast oficial
 
 - Interface nos **20 idiomas** do AzuraCast oficial: português
