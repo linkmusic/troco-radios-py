@@ -6983,12 +6983,15 @@ def admin_updates(user: dict = Depends(require_admin)):
     try:
         if channel == "stable":
             # Stable: só release publicada (tag), não commit solto.
+            # /releases (não /releases/latest): nossas releases são
+            # pre-release (beta) e o /latest ignora pre-releases.
             req = urllib.request.Request(
                 "https://api.github.com/repos/linkmusic/troco-radios-py"
-                "/releases/latest",
+                "/releases?per_page=1",
                 headers={"User-Agent": "Troco-Radios"})
             with urllib.request.urlopen(req, timeout=8) as resp:
-                rel = json.loads(resp.read().decode("utf-8"))
+                rels = json.loads(resp.read().decode("utf-8"))
+            rel = rels[0] if rels else {}
             tag = str(rel.get("tag_name") or "").strip()
             if tag:
                 latest = {"sha": tag, "tag": tag,
@@ -7060,34 +7063,65 @@ def admin_updates(user: dict = Depends(require_admin)):
             "can_switch_to_stable": channel != "stable"}
 
 
+_WEB_UPDATE_LOCK = threading.Lock()
+
+
+def _do_web_update():
+    """Baixa a main do GitHub, troca o código preservando data/.env/
+    .venv, instala dependências e reinicia o próprio processo."""
+    import io, os, shutil, subprocess, sys, tarfile, tempfile, time
+    base = Path(__file__).parent.parent
+    url = ("https://github.com/linkmusic/troco-radios-py/archive/"
+           "refs/heads/main.tar.gz")
+    req = urllib.request.Request(url, headers={"User-Agent": "Troco-Radios"})
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        blob = resp.read()
+    with tempfile.TemporaryDirectory() as tmp:
+        with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tar:
+            members = [m for m in tar.getmembers()
+                       if ".." not in m.name.split("/")]
+            tar.extractall(tmp, members=members)
+        roots = [p for p in Path(tmp).iterdir() if p.is_dir()]
+        if not roots:
+            raise RuntimeError("pacote de atualização vazio")
+        src = roots[0]
+        skip = {"data", ".env", ".venv", ".git"}
+        for item in src.iterdir():
+            if item.name in skip:
+                continue
+            dest = base / item.name
+            if item.is_dir():
+                shutil.copytree(item, dest, dirs_exist_ok=True)
+            else:
+                shutil.copy2(item, dest)
+    req_file = base / "requirements.txt"
+    if req_file.exists():
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q",
+                        "-r", str(req_file)],
+                       timeout=300, check=False,
+                       stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
+    time.sleep(1.5)
+    os.chdir(base)
+    os.execv(sys.executable, [sys.executable] + sys.argv)
+
+
 @router.put("/api/admin/updates")
 def admin_update_web(user: dict = Depends(require_admin)):
-    """Atualização via Web (botão da página Atualizações).
-
-    Atualizar o código é feito pelo operador (git pull + reinício);
-    o botão da web não baixa código novo. O que a
-    atualização via Web faz de verdade aqui é reiniciar o painel, que é
-    o passo final de qualquer atualização (e pega código novo que já
-    tenha sido deployado). O reinício acontece 1,5 s depois, para a
-    resposta sair antes de o processo morrer.
-    """
-    import threading, subprocess, time, os, shutil
-    # Reinicia via systemd quando o serviço existe; sem caminho de
-    # reinício conhecido, erro honesto em vez de fingir que reiniciou.
-    cmd = None
-    if shutil.which("systemctl"):
-        cmd = ["sudo", "-n", "systemctl", "restart", "troco-radios"]
-    if cmd is None:
-        raise HTTPException(
-            501, "Reinício pela web não está disponível nesta"
-                 " instalação; reinicie o serviço manualmente.")
+    """Atualização via Web (botão da página Atualizações): baixa a
+    versão nova do GitHub, troca o código preservando dados e
+    reinicia o painel sozinho."""
+    if not _WEB_UPDATE_LOCK.acquire(blocking=False):
+        raise HTTPException(409, "Atualização já em andamento.")
     log_audit(user, "update", "Settings", "web-update")
-    def _restart():
-        time.sleep(1.5)
-        subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL,
-                         start_new_session=True)
-    threading.Thread(target=_restart, daemon=True).start()
+
+    def _run():
+        try:
+            _do_web_update()
+        except Exception:
+            _WEB_UPDATE_LOCK.release()
+
+    threading.Thread(target=_run, daemon=True).start()
     return {"success": True,
             "message": ("Atualização iniciada. A instalação será "
                         "reiniciada em breve.")}

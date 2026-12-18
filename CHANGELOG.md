@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.161 — aba Atualizar funcional
+
+- "Verificar atualizações" enxerga as pre-releases (beta) e
+  "Atualizar via Web" baixa a versão nova do GitHub, troca o
+  código preservando dados/.env e reinicia o painel sozinho.
+
 ## 2.0.160 — OGG, Opus e HLS em qualidade
 
 - OGG com libvorbis (antes o vorbis nativo fraco do ffmpeg),
