@@ -1,0 +1,1 @@
+import{$ as e,j as t}from"./layout-im8P6c3j.js";function n(){let{permissions:n}=e();return{userAllowed:e=>{try{return n.global.indexOf(t.All)!==-1||n.global.indexOf(e)!==-1}catch{return!1}}}}export{n as t};

@@ -1,0 +1,1 @@
+import{Pn as e,gn as t,ir as n,ln as r}from"./layout-im8P6c3j.js";import{t as i}from"./delay-CCH6L4zT.js";import{t as a}from"./Settings-BHWCey1b.js";var o=t({__name:`SettingsWrapper`,setup(t){let o=n(!1),s=async()=>{o.value=!0,await i(2e3),window.location.reload()};return(t,n)=>(e(),r(a,{loading:o.value,onSaved:s},null,8,[`loading`]))}});export{o as default};

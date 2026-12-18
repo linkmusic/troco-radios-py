@@ -1,0 +1,1 @@
+import{fr as e,sn as t}from"./layout-im8P6c3j.js";var n=n=>t(()=>{let{$dirty:t,$invalid:r}=e(n);return t&&r?`text-danger`:``});export{n as t};

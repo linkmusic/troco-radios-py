@@ -1,0 +1,1 @@
+import{t as e}from"./cloneDeep-VBySJYGu.js";import{dr as t,ir as n}from"./layout-im8P6c3j.js";function r(r){let i=n(e(t(r)));return{record:i,reset:()=>{i.value=e(t(r))}}}export{r as t};

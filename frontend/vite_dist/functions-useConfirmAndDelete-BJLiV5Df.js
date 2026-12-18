@@ -1,0 +1,1 @@
+import{C as e,J as t,S as n}from"./layout-im8P6c3j.js";function r(r,i){let{confirmDelete:a}=t(),{notifySuccess:o}=e(),{axios:s}=n();return{doDelete:async e=>{let{value:t}=await a({title:r});if(t){let{data:t}=await s.delete(e);o(t.message),typeof i==`function`&&i(t)}}}}export{r as t};

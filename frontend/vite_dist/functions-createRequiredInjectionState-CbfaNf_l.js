@@ -1,0 +1,1 @@
+import{bt as e}from"./layout-im8P6c3j.js";function t(t,n){let[r,i]=e(t,n);return[r,()=>{let e=i();if(!e)throw Error(`Missing injection state!`);return e}]}export{t};
