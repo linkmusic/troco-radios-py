@@ -35,14 +35,14 @@ if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/app/main.py" ] && [ "$SCRIPT_DIR" !
     --exclude='./frontend/maps' --exclude='./.env' \
     -cf - . | tar -C "$INSTALL_DIR" -xf -
 elif [ -d "$INSTALL_DIR/.git" ]; then
-  git -C "$INSTALL_DIR" fetch --quiet origin "$BRANCH"
-  git -C "$INSTALL_DIR" checkout --quiet "$BRANCH"
-  git -C "$INSTALL_DIR" pull --quiet --ff-only origin "$BRANCH"
+  git -c safe.directory="$INSTALL_DIR" -C "$INSTALL_DIR" fetch --quiet origin "$BRANCH"
+  git -c safe.directory="$INSTALL_DIR" -C "$INSTALL_DIR" checkout --quiet "$BRANCH"
+  git -c safe.directory="$INSTALL_DIR" -C "$INSTALL_DIR" pull --quiet --ff-only origin "$BRANCH"
 else
   TMP_CLONE="$(mktemp -d)"
   trap 'rm -rf "$TMP_CLONE"' EXIT
   git clone --quiet --branch "$BRANCH" --depth 1 "$REPO_URL" "$TMP_CLONE/repo"
-  tar -C "$TMP_CLONE/repo" --exclude='./data' --exclude='./.venv' -cf - . \
+  tar -C "$TMP_CLONE/repo" --exclude='./data' --exclude='./.venv' --exclude='./.git' -cf - . \
     | tar -C "$INSTALL_DIR" -xf -
 fi
 

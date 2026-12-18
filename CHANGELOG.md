@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.150 — atualizador do instalador
+
+- Rodar o instalador de novo (atualização) falhava com "dubious
+  ownership" do Git. Corrigido: clone sem `.git` e Git com
+  `safe.directory`.
+
 ## 2.0.149 — ajuda/documentação de volta
 
 - `app/docs_pt.html` tinha ficado fora do repositório aberto e a
