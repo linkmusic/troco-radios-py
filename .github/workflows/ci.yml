@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Instalar dependências
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Compilar e conferir scripts
+        run: |
+          python -m compileall -q app scripts main.py
+          bash -n install.sh scripts/fetch_maps.sh
+      - name: Smoke test de instalação limpa
+        env:
+          HOST: 127.0.0.1
+          PORT: "18000"
+          TROCO_ADMIN_EMAIL: admin@localhost
+          TROCO_ADMIN_PASSWORD: senha-de-teste-ci
+          ENABLE_TUNNEL: "0"
+        run: |
+          python main.py > server-ci.log 2>&1 &
+          echo $! > server-ci.pid
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:18000/api/health && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18000/api/health
+          curl -fsS http://127.0.0.1:18000/login | grep -qi "Troço Rádios"
+          kill "$(cat server-ci.pid)"
