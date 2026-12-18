@@ -249,10 +249,10 @@ _ROUTE_PERMISSIONS = (
     (("podcasts", "podcast", "podcast-episodes"), "manage station podcasts"),
     (("playlists", "playlist", "playlist-groups", "playlist-folders",
       "schedule", "autodj", "autodj-config", "hora-certa", "queue",
-      "requests", "stereo_tool_config"), "manage station automation"),
+      "requests"), "manage station automation"),
     (("media", "files", "unprocessable", "sftp", "sftp-users",
       "sftp-user"), "manage station media"),
-    (("hls", "hls-streams", "hls_streams", "hls_stream", "fallback",
+    (("hls", "hls-streams", "hls_streams", "hls_stream",
       "liquidsoap-config", "backend",
       "frontend", "restart", "reload", "start", "skip", "recordings",
       "listeners"), "manage station broadcasting"),
@@ -1270,18 +1270,8 @@ def clone_station(station_id: int, user: dict = Depends(require_admin)):
         for pw_col in ("source_password", "admin_password"):
             if pw_col in vals:
                 vals[pw_col] = secrets.token_urlsafe(12)
-        if vals.get("fallback_path"):
-            vals["fallback_path"] = _own_path(vals["fallback_path"])
-            if not Path(vals["fallback_path"]).exists():
-                # Fallback fora de media/ (clones antigos): copia p/ media/.
-                src_fb = Path(station["fallback_path"])
-                if src_fb.exists():
-                    dest_fb = dst_dir / "media" / src_fb.name
-                    dest_fb.parent.mkdir(parents=True, exist_ok=True)
-                    _shutil.copy2(src_fb, dest_fb)
-                    vals["fallback_path"] = str(dest_fb)
-                else:
-                    vals["fallback_path"] = ""
+        if "fallback_path" in vals:
+            vals["fallback_path"] = ""  # sem arquivo fallback personalizado
         for url_col in ("branding_background_url",
                         "branding_default_album_art_url"):
             if vals.get(url_col):
@@ -5413,81 +5403,6 @@ def delete_remote(remote_id: int, user: dict = Depends(require_station_edit)):
     return {"status": "deleted"}
 
 
-# ---------- Arquivo de fallback (Custom Fallback File) ----------
-
-FALLBACK_EXTS = {".mp3", ".m4a", ".ogg", ".flac", ".wav", ".aac", ".opus"}
-
-
-def _fallback_file(station: dict):
-    path = station.get("fallback_path") or ""
-    return Path(path) if path else None
-
-
-@router.get("/api/stations/{station_id}/fallback")
-def get_fallback(station_id: int, user: dict = Depends(require_station_view)):
-    station = _station_or_404(station_id)
-    path = _fallback_file(station)
-    if not path or not path.exists():
-        return {"url": None, "filename": None}
-    return {"url": f"/api/stations/{station_id}/fallback/file",
-            "filename": path.name}
-
-
-@router.get("/api/stations/{station_id}/fallback/file")
-def download_fallback(station_id: int,
-                      user: dict = Depends(require_station_view)):
-    station = _station_or_404(station_id)
-    path = _fallback_file(station)
-    if not path or not path.exists():
-        raise HTTPException(404, "Arquivo de fallback não encontrado")
-    return FileResponse(path, media_type="audio/mpeg", filename=path.name)
-
-
-@router.post("/api/stations/{station_id}/fallback")
-async def upload_fallback(station_id: int, file: UploadFile = File(...),
-                          user: dict = Depends(require_station_edit)):
-    station = _station_or_404(station_id)
-    filename = Path(file.filename or "fallback.mp3").name
-    ext = Path(filename).suffix.lower()
-    if ext not in FALLBACK_EXTS:
-        raise HTTPException(400, "Envie um arquivo de áudio (MP3, OGG, FLAC...)")
-    dest = media_dir(station["short_name"]) / ("fallback" + ext)
-    old = _fallback_file(station)
-    # Temporário + validação (extensão/tamanho/cota/áudio) antes de
-    # apagar/substituir o fallback atual: inválido não derruba o atual.
-    tmp = upload_tmp_path(dest)
-    try:
-        await _stream_upload_to_tmp(file, tmp, 100 * 1024 * 1024)
-        finalize_audio_upload(station, dest, tmp,
-                              media_dir(station["short_name"]),
-                              max_bytes=100 * 1024 * 1024,
-                              keep_unprocessable=False)
-    except UploadRejected as exc:
-        raise HTTPException(exc.status, exc.message)
-    if old and old.exists() and old != dest:
-        old.unlink()
-    conn = get_conn()
-    conn.execute("UPDATE stations SET fallback_path=? WHERE id=?",
-                 (str(dest), station_id))
-    conn.commit()
-    conn.close()
-    return {"url": f"/api/stations/{station_id}/fallback/file",
-            "filename": dest.name}
-
-
-@router.delete("/api/stations/{station_id}/fallback")
-def delete_fallback(station_id: int, user: dict = Depends(require_station_edit)):
-    station = _station_or_404(station_id)
-    old = _fallback_file(station)
-    if old and old.exists():
-        old.unlink()
-    conn = get_conn()
-    conn.execute("UPDATE stations SET fallback_path='' WHERE id=?", (station_id,))
-    conn.commit()
-    conn.close()
-    return {"status": "deleted"}
-
-
 # ---------- DJs ao vivo (streamers) ----------
 
 def _normalize_reactivate_at(value) -> str:
@@ -7025,27 +6940,6 @@ def update_autodj_config(station_id: int, payload: dict,
     conn.commit()
     conn.close()
     return {"status": "saved"}
-
-
-@router.get("/api/admin/geolite")
-def geolite_status(user: dict = Depends(require_admin)):
-    path = BASE / "data" / "geolite" / "GeoLite2-Country.mmdb"
-    return {"installed": path.exists(),
-            "size": path.stat().st_size if path.exists() else 0,
-            "path": str(path)}
-
-
-@router.post("/api/admin/geolite")
-async def upload_geolite(file: UploadFile = File(...),
-                         user: dict = Depends(require_admin)):
-    """Envia o banco GeoLite2-Country.mmdb (país dos ouvintes)."""
-    if not (file.filename or "").lower().endswith(".mmdb"):
-        raise HTTPException(400, "Envie um arquivo .mmdb (GeoLite2-Country)")
-    dest_dir = BASE / "data" / "geolite"
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    dest = dest_dir / "GeoLite2-Country.mmdb"
-    dest.write_bytes(await file.read())
-    return {"status": "saved", "size": dest.stat().st_size}
 
 
 @router.get("/api/admin/logs")

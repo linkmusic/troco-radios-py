@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.0.152 — sem software de terceiros + fusos do oficial
+
+- Lista de fusos horários igual à do AzuraCast oficial (só fusos
+  IANA canônicos + Etc/UTC, sem duplicados nem nomes internos),
+  no painel e na tela de instalação.
+
+- Removidos do painel e da lógica: Shoutcast 2 DNAS, Rocket
+  Streaming Audio Server (RSAS), Stereo Tool e o banco de IP
+  MaxMind GeoLite (endpoints, flags `is*Installed` falsas, método
+  de pós-processamento, leitura `.mmdb` e dependência `maxminddb`).
+  A localização do ouvinte segue pela consulta pública ip-api.
+  Protocolo Shoutcast de encoder/DJ e relays continua igual.
+- Removidos também "Enviar Configuração do Stereo Tool" (upload
+  do `.sts`) e o "Arquivo Fallback Personalizado" (endpoints e uso
+  no motor; estação sem música fica em silêncio, sem arquivo
+  personalizado).
+- `frontend/hide-fields.js` restaurado (crossfade/AutoCue/
+  ReplayGain/pós-processamento fora do painel, helper de 2FA) e
+  escondendo menu/cards de software de terceiros.
+
 ## 2.0.151 — Ajuda/Documentação igual ao oficial
 
 - A aba Ajuda/Documentação abre a documentação oficial do

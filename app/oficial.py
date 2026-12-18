@@ -240,13 +240,11 @@ def _setup_html(locale: str) -> str:
         + (" selected" if code == locale else "")
         + f'>{label}</option>'
         for code, label in SUPPORTED_LOCALES.items())
-    timezones = ["America/Sao_Paulo", "America/Fortaleza",
-                 "America/Manaus", "America/Belem", "America/Cuiaba",
-                 "America/Rio_Branco", "America/Noronha",
-                 "Europe/Lisbon", "Europe/London", "Europe/Berlin",
-                 "Europe/Paris", "Europe/Madrid", "America/New_York",
-                 "America/Mexico_City", "Asia/Tokyo", "UTC"]
-    tz_options = "".join(f'<option value="{tz}">{tz}</option>'
+    from timeutil import official_timezones
+    timezones = official_timezones()
+    tz_options = "".join(f'<option value="{tz}"'
+                         + (" selected" if tz == "America/Sao_Paulo" else "")
+                         + f'>{tz}</option>'
                          for tz in timezones)
     return f"""<!DOCTYPE html>
 <html lang="{html_lang(locale)}" data-bs-theme="dark">
@@ -503,7 +501,7 @@ def _dashboard_html(user, request=None) -> str:
 <link rel="stylesheet" href="/static/vite_dist/assets/Layout-Dx0ql2RE.css">
 {_internal_style}
 <!-- Crossfade, AutoCue, ReplayGain e pós-processamento fora do painel (CPU); desligados no motor. -->
-<script src="/static/hide-fields.js?v=2.0.151"></script>
+<script src="/static/hide-fields.js?v=2.0.152"></script>
 </head>
 <body class="page-full">
 <div id="app"></div>

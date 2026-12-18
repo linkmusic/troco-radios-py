@@ -8,9 +8,9 @@ os caminhos oficiais, traduzindo os formatos na borda — o motor não muda.
 Regras:
 - Nunca inventar dados (senha, porta, ouvinte). Campo sem dado real fica
   vazio/nulo, como o painel oficial já sabe mostrar.
-- Coisas proprietárias que o motor leve não tem (StereoTool, Shoutcast
-  DNAS, RSAS) respondem "não instalado" em vez de 404, para a página
-  renderizar o estado correto em vez de quebrar.
+- Software de terceiros (Shoutcast DNAS, RSAS, Stereo Tool, GeoLite)
+  foi removido do painel e da lógica: os caminhos antigos respondem
+  404 e as flags is*Installed vão False.
 """
 import hashlib
 import json
@@ -1084,7 +1084,7 @@ def _flow_tmp(station: dict, identifier: str) -> Path:
 
 async def _flow_upload_bytes(station: dict, request: Request,
                              max_bytes: int = 100 * 1024 * 1024):
-    """Upload do FlowUpload do Vue (fallback, intro do mount, Stereo
+    """Upload do FlowUpload do Vue (intro do mount,
     Tool): campo `file_data` + parâmetros flow* (chunks de 1 MB).
     Devolve (filename, bytes) no último chunk, ou None nos chunks
     intermediários. Também aceita upload simples (`file`/`art`).
@@ -4991,7 +4991,7 @@ def oficial_vue_profile_edit(station_id: int,
         "countries": {},
         "isRsasInstalled": False,
         "isShoutcastInstalled": False,
-        "isStereoToolInstalled": True,
+        "isStereoToolInstalled": False,
     }
 
 
@@ -5042,7 +5042,6 @@ def oficial_get_profile_edit(station_id: int, request: Request,
         "enable_streamers": _bool(station.get("enable_streamers")),
         "disconnect_deactivate_streamer": station.get(
             "disconnect_deactivate_streamer") or 0,
-        "fallback_path": station.get("fallback_path") or "",
         "hls_enabled": _bool(station.get("hls_enabled")),
         "enable_hls": _bool(station.get("hls_enabled")),
         "max_bitrate": station.get("max_bitrate") or 0,
@@ -5108,7 +5107,6 @@ def oficial_get_profile_edit(station_id: int, request: Request,
             "post_processing_include_live": True,
             "master_me_preset": "music_general",
             "master_me_loudness_target": -16,
-            "stereo_tool_license_key": "",
             "enable_auto_cue": _bool(station.get("enable_auto_cue")),
             "enable_replaygain_metadata": _bool(
                 station.get("enable_replaygain_metadata")),
@@ -5369,8 +5367,6 @@ def oficial_put_profile_edit(station_id: int, payload: dict,
         cfg["max_mounts"] = payload["max_mounts"]
     if payload.get("max_hls_streams") is not None:
         cfg["max_hls_streams"] = payload["max_hls_streams"]
-    if payload.get("fallback_path") is not None:
-        cfg["fallback_path"] = payload["fallback_path"]
     if payload.get("frontend_type"):
         cfg["frontend_type"] = payload["frontend_type"]
     if payload.get("backend_type"):
@@ -5441,7 +5437,7 @@ def oficial_put_profile_edit(station_id: int, payload: dict,
     _routes.update_station(station_id, _payload2, user)
     # Pós-processamento mudou (método/preset/alvo)? Reinicia só o
     # broadcaster desta estação p/ o encoder único subir com a nova
-    # cadeia — sem isso, ligar o Stereo Tool só valia no próximo
+    # cadeia — sem isso, mudar o método só valia no próximo
     # restart do painel. Estação parada não é iniciada à toa.
     try:
         _bk_new = (payload.get("backend_config") or {})
@@ -5559,9 +5555,6 @@ def oficial_delete_custom_asset(station_id: int, kind: str,
     conn.commit()
     conn.close()
     return {"hasRecord": False, "url": None}
-
-
-# --- Arquivo de fallback -------------------------------------------------------
 
 
 # --- Logs da estação --------------------------------------------------------------
@@ -5773,92 +5766,6 @@ def oficial_frontend_disconnect(station_id: int,
                        status="disconnected")
 
 
-# --- Páginas proprietárias / não instaladas -----------------------------------------
-
-def _stereo_tool_file(station: dict):
-    from routes import DATA_DIR
-    path = (DATA_DIR / "stations" / station["short_name"]
-            / "stereo_tool.sts")
-    return path if path.is_file() else None
-
-
-@router.get("/api/station/{station_id}/stereo_tool_config")
-def oficial_stereo_tool(station_id: int,
-                        user: dict = Depends(require_station_view)):
-    station = _station_or_404(station_id)
-    # A tela lê data.url (download do .sts atual ou null). O arquivo
-    # é guardado, mas o Stereo Tool não está instalado/executado
-    # nesta versão leve.
-    path = _stereo_tool_file(station)
-    # Processamento REAL via cadeia FFmpeg equivalente no encoder
-    # único da estação (broadcast.station_processing_filter) quando
-    # Editar > AutoDJ > Pós-processamento = Stereo Tool. O binário
-    # proprietário, a licença e os parâmetros internos do .sts NÃO
-    # são executados — o arquivo é guardado/baixável e vale a cadeia
-    # padrão (EQ + imagem estéreo + compressor + normalização +
-    # limiter). Dito aqui p/ a tela/API não prometer o que não faz.
-    from broadcast import station_processing_filter
-    method = (station.get("audio_processing_method") or "none").lower()
-    return {"is_installed": True,
-            "engine": "ffmpeg-equivalent",
-            "sts_executed": False,
-            "processing_method": method,
-            "processing_active": bool(
-                station_processing_filter(station_id)),
-            "url": (f"/api/station/{station_id}/stereo_tool_config/file"
-                    if path else None),
-            "message": ("Pós-processamento ativo via FFmpeg "
-                        "(equivalente ao Stereo Tool) no encoder da "
-                        "estação. O .sts é guardado, mas seus "
-                        "parâmetros internos não são executados."
-                        if method == "stereo_tool" else
-                        "Equivalente FFmpeg disponível: ative em "
-                        "Editar > AutoDJ > Pós-processamento > "
-                        "Stereo Tool. O .sts é guardado, mas seus "
-                        "parâmetros internos não são executados.")}
-
-
-@router.post("/api/station/{station_id}/stereo_tool_config")
-async def oficial_upload_stereo_tool(station_id: int, request: Request,
-                                     user: dict = Depends(require_station_edit)):
-    from routes import DATA_DIR
-    station = _station_or_404(station_id)
-    _require_manage(user, station_id, "manage station automation")
-    got = await _flow_upload_bytes(station, request,
-                                   max_bytes=5 * 1024 * 1024)
-    if got is None:
-        return {"status": "chunk recebido"}
-    filename, data = got
-    if not filename.lower().endswith(".sts"):
-        raise HTTPException(400, "Envie um arquivo .sts do Stereo Tool")
-    dest_dir = DATA_DIR / "stations" / station["short_name"]
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    (dest_dir / "stereo_tool.sts").write_bytes(data)
-    return {"success": True,
-            "url": f"/api/station/{station_id}/stereo_tool_config/file"}
-
-
-@router.get("/api/station/{station_id}/stereo_tool_config/file")
-def oficial_download_stereo_tool(station_id: int,
-                                 user: dict = Depends(require_station_view)):
-    station = _station_or_404(station_id)
-    path = _stereo_tool_file(station)
-    if path is None:
-        raise HTTPException(404, "Sem arquivo do Stereo Tool")
-    return FileResponse(path, filename="stereo_tool.sts")
-
-
-@router.delete("/api/station/{station_id}/stereo_tool_config")
-def oficial_delete_stereo_tool(station_id: int,
-                               user: dict = Depends(require_station_edit)):
-    station = _station_or_404(station_id)
-    _require_manage(user, station_id, "manage station automation")
-    path = _stereo_tool_file(station)
-    if path is not None:
-        path.unlink(missing_ok=True)
-    return {"success": True, "url": None}
-
-
 @router.get("/api/station/{station_id}/liquidsoap-config")
 def oficial_liquidsoap_config(station_id: int,
                               user: dict = Depends(require_station_view)):
@@ -6008,65 +5915,6 @@ def oficial_delete_hls_stream(station_id: int, stream_id: int,
     _row_in_station("station_hls_streams", stream_id, station_id,
                     "Stream HLS")
     return _routes.delete_hls_stream(stream_id, user)
-
-
-# --- Arquivo de fallback (caminhos oficiais) ----------------------------------
-
-@router.get("/api/station/{station_id}/fallback")
-def oficial_get_fallback(station_id: int,
-                         user: dict = Depends(require_station_view)):
-    import routes as _routes
-    station = _station_or_404(station_id)
-    current = _routes.get_fallback(station_id, user)
-    return {"hasRecord": bool(current.get("url")),
-            "url": current.get("url")}
-
-
-@router.post("/api/station/{station_id}/fallback")
-async def oficial_upload_fallback(station_id: int, request: Request,
-                                  user: dict = Depends(require_station_edit)):
-    import routes as _routes
-    station = _station_or_404(station_id)
-    _require_manage(user, station_id, "manage station automation")
-    # O Vue manda via FlowUpload (file_data + flow*): antes o endpoint
-    # esperava só `file` e o upload do fallback recebia 422 na tela.
-    got = await _flow_upload_bytes(station, request)
-    if got is None:
-        return {"status": "chunk recebido"}
-    filename, data = got
-
-    class _Upload:
-        def __init__(self):
-            self.filename = filename
-        async def read(self, size=-1):
-            if getattr(self, '_sent', False):
-                return b''
-            self._sent = True
-            return data
-    uploaded = await _routes.upload_fallback(station_id, _Upload(), user)
-    return {"hasRecord": True, "url": uploaded.get("url")}
-
-
-@router.delete("/api/station/{station_id}/fallback")
-def oficial_delete_fallback(station_id: int,
-                            user: dict = Depends(require_station_edit)):
-    station = _station_or_404(station_id)
-    _require_manage(user, station_id, "manage station automation")
-    from routes import _fallback_file
-    path = _fallback_file(station)
-    if path and path.exists():
-        path.unlink()
-    conn = get_conn()
-    conn.execute("UPDATE stations SET fallback_path=NULL WHERE id=?", (station_id,))
-    conn.commit()
-    conn.close()
-    return {"hasRecord": False, "url": None}
-
-
-@router.get("/api/station/{station_id}/fallback/file")
-def oficial_download_fallback(station_id: int):
-    import routes as _routes
-    return _routes.download_fallback(station_id)
 
 
 # --- Atualizar metadados (modal do Perfil) --------------------------------------

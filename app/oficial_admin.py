@@ -314,10 +314,9 @@ def oficial_vue_users(user: dict = Depends(require_admin)):
     roles = {str(r["id"]): r["name"] for r in conn.execute(
         "SELECT id, name FROM roles ORDER BY name").fetchall()}
     conn.close()
-    import zoneinfo
+    from timeutil import official_timezones
     return {"roles": roles,
-            "timezones": {name: name for name in
-                          sorted(zoneinfo.available_timezones())},
+            "timezones": {name: name for name in official_timezones()},
             "locales": dict(SUPPORTED_LOCALES)}
 
 
@@ -438,16 +437,14 @@ def oficial_delete_user(user_id: int, user: dict = Depends(require_admin)):
 
 @router.get("/api/admin/vue/stations")
 def oficial_vue_stations(user: dict = Depends(require_admin)):
-    import zoneinfo
-    # Sem filtrar por "/": o formulário usa "UTC" como padrão e o
-    # oficial lista todos os fusos (UTC, EST, CET...). Com o filtro,
-    # o select abria em branco e o usuário não conseguia escolher o fuso.
-    tz = {name: name for name in sorted(zoneinfo.available_timezones())}
+    # Lista igual à do AzuraCast oficial (só fusos canônicos).
+    from timeutil import official_timezones
+    tz = {name: name for name in official_timezones()}
     return {
         "formProps": {
             "timezones": tz, "countries": {},
             "isRsasInstalled": False, "isShoutcastInstalled": False,
-            "isStereoToolInstalled": True,
+            "isStereoToolInstalled": False,
         },
         "frontendTypes": {"python": "Python (leve)"},
         "backendTypes": {"python": "Python (leve)"},
@@ -1973,11 +1970,6 @@ def oficial_admin_delete_custom_asset(kind: str,
 
 # --- Serviços proprietários / não instalados ----------------------------------------------
 
-def _not_installed(name: str):
-    return {"is_installed": False, "version": None,
-            "message": f"{name} não está instalado nesta versão leve."}
-
-
 @router.get("/api/admin/acme")
 def oficial_acme(user: dict = Depends(require_admin)):
     return {"is_installed": False,
@@ -1991,35 +1983,6 @@ def oficial_acme_generate(user: dict = Depends(require_admin)):
     raise HTTPException(
         501, "Let's Encrypt não está disponível nesta instalação: o "
              "HTTPS é gerenciado fora do painel (túnel/proxy).")
-
-
-@router.get("/api/admin/rsas")
-def oficial_rsas(user: dict = Depends(require_admin)):
-    return _not_installed("RSAS")
-
-
-@router.get("/api/admin/rsas/license")
-def oficial_rsas_license(user: dict = Depends(require_admin)):
-    return {"license": None, "is_installed": False}
-
-
-@router.get("/api/admin/shoutcast")
-def oficial_shoutcast(user: dict = Depends(require_admin)):
-    return _not_installed("Shoutcast DNAS")
-
-
-@router.get("/api/admin/stereo_tool")
-def oficial_admin_stereo_tool(user: dict = Depends(require_admin)):
-    # Sem o binário proprietário: o pós-processamento "Stereo Tool"
-    # roda como cadeia FFmpeg equivalente no encoder único de cada
-    # estação que ativar (ver broadcast.station_processing_filter).
-    # Licença/.sts não são executados.
-    return {"is_installed": True, "version": None,
-            "engine": "ffmpeg-equivalent", "sts_executed": False,
-            "message": ("Stereo Tool via equivalente FFmpeg no "
-                        "encoder de cada estação (Editar > AutoDJ > "
-                        "Pós-processamento). O binário/licença/.sts "
-                        "proprietários não são executados.")}
 
 
 # --- Conta (aliases /api/frontend/account/*) ------------------------------------------------

@@ -1,14 +1,11 @@
-"""Relatórios: cidade/estado/país do ouvinte (GeoLite ou consulta pública
-com cache) e leitura do user-agent (navegador, sistema operacional,
+"""Relatórios: cidade/estado/país do ouvinte (consulta pública com
+cache) e leitura do user-agent (navegador, sistema operacional,
 dispositivo).
 
 A localização é resolvida sem travar a conexão do ouvinte: a linha é
-criada sem localização e uma thread resolve e atualiza depois. Ordem de
-resolução:
-1) banco GeoLite2-City.mmdb (ou -Country, só país), se o admin tiver
-   enviado um para data/geolite/ (o mesmo arquivo que o AzuraCast usa);
-2) consulta pública ip-api.com, com cache de 30 dias por /24;
-3) IPs privados/locais ficam sem localização (a coluna mostra "Local").
+criada sem localização e uma thread resolve e atualiza depois:
+consulta pública ip-api.com, com cache de 30 dias por /24; IPs
+privados/locais ficam sem localização (a coluna mostra "Local").
 """
 
 import hashlib
@@ -19,10 +16,6 @@ import urllib.request
 from pathlib import Path
 
 from database import get_conn
-
-BASE = Path(__file__).resolve().parent.parent
-GEOLITE_CITY_PATH = BASE / "data" / "geolite" / "GeoLite2-City.mmdb"
-GEOLITE_PATH = BASE / "data" / "geolite" / "GeoLite2-Country.mmdb"
 
 _EMPTY_LOC = {"country_code": "", "country_name": "", "city": "",
               "region": "", "region_name": "", "lat": None, "lon": None}
@@ -55,43 +48,6 @@ def _prefix(ip: str) -> str:
         return str(net.network_address)
     except ValueError:
         return ip
-
-
-def _names(d: dict):
-    names = (d or {}).get("names", {})
-    return names.get("pt-BR") or names.get("en") or ""
-
-
-def _from_geolite(ip: str):
-    """GeoLite local: City (cidade/estado/país) primeiro, Country só país."""
-    try:
-        import maxminddb
-    except Exception:
-        return None
-    try:
-        if GEOLITE_CITY_PATH.exists():
-            with maxminddb.open_database(str(GEOLITE_CITY_PATH)) as reader:
-                data = reader.get(ip)
-            if data:
-                country = data.get("country") or {}
-                city = data.get("city") or {}
-                subs = data.get("subdivisions") or []
-                sub = subs[0] if subs else {}
-                loc = data.get("location") or {}
-                return _loc(country.get("iso_code", ""),
-                            _names(country), _names(city),
-                            _names(sub), _names(sub),
-                            loc.get("latitude"), loc.get("longitude"))
-        if GEOLITE_PATH.exists():
-            with maxminddb.open_database(str(GEOLITE_PATH)) as reader:
-                data = reader.get(ip)
-            if data and "country" in data:
-                country = data["country"]
-                return _loc(country.get("iso_code", ""),
-                            _names(country))
-    except Exception:
-        return None
-    return None
 
 
 def _from_ip_api(ip: str):
@@ -139,7 +95,7 @@ def resolve_location(ip: str) -> dict:
     if row:
         return _loc(row["country_code"], row["country_name"],
                     row["city"], row["region"], "", row["lat"], row["lon"])
-    result = _from_geolite(ip) or _from_ip_api(ip) or dict(_EMPTY_LOC)
+    result = _from_ip_api(ip) or dict(_EMPTY_LOC)
     conn = get_conn()
     conn.execute(
         "INSERT OR REPLACE INTO listener_geo (ip_prefix, country_code,"

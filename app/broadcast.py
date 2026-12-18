@@ -91,9 +91,8 @@ def get_default_mount(station_id: int):
     return fmt, bitrate, name
 
 
-# ---------- Pós-processamento de áudio (Stereo Tool / Master_me) ----------
-# O motor leve não executa o Stereo Tool proprietário (nem a licença/.sts
-# literal): quando a estação escolhe um método na tela (Editar > AutoDJ >
+# ---------- Pós-processamento de áudio (Master_me / normalização) ----------
+# Quando a estação escolhe um método na tela (Editar > AutoDJ >
 # Pós-processamento), o ENCODER ÚNICO da estação ganha uma cadeia FFmpeg
 # equivalente (EQ + compressor + normalização dinâmica + limiter) no
 # mesmo processo que já codifica o mount — nenhum processo novo, nenhum
@@ -105,9 +104,8 @@ def get_default_mount(station_id: int):
 # isso a normalização é o dynaudnorm (barato, sem upsample p/ 192 kHz).
 # Limite honesto: o encoder recebe o PCM já misturado (AutoDJ + DJ +
 # relay), então "incluir transmissão ao vivo" desligado não exclui o DJ
-# do processamento; e o .sts enviado é guardado/baixável, mas os
-# parâmetros internos dele não são executados — vale a cadeia padrão
-# abaixo. A API /stereo_tool_config diz isso na resposta.
+# do processamento. Método salvo desconhecido (ex.: "stereo_tool" de
+# versões antigas) = sem processamento.
 def station_processing_filter(station_id: int) -> str:
     """Cadeia -af do pós-processamento da estação ('' = desligado)."""
     try:
@@ -159,16 +157,6 @@ def station_processing_filter(station_id: int) -> str:
         return (eq + comp
                 + f"dynaudnorm=f=250:g=15:p={peak:.2f}:m=10,"
                 + "alimiter=limit=0.89:level=false")
-    if method == "stereo_tool":
-        # Equivalente genérico do Stereo Tool: EQ de presença, imagem
-        # estéreo mais larga, compressão com makeup, normalização e
-        # limiter de saída (o .sts/licença não são executados).
-        return ("highpass=f=30,bass=g=2:f=100,treble=g=1.5:f=8000,"
-                "extrastereo=m=1.2,"
-                "acompressor=threshold=-20dB:ratio=4:attack=10:"
-                "release=200:makeup=2,"
-                "dynaudnorm=f=250:g=15:p=0.92:m=8,"
-                "alimiter=limit=0.89:level=false")
     return ""
 
 
@@ -264,7 +252,7 @@ class Broadcaster:
             out_args = ["-threads", "1", "-filter_threads", "1", "-f", "opus", "-b:a", f"{br}k"]
         else:
             out_args = ["-threads", "1", "-filter_threads", "1", "-compression_level", "7", "-f", "mp3", "-b:a", f"{br}k"]
-        # Pós-processamento da estação (Stereo Tool/Master_me/
+        # Pós-processamento da estação (Master_me/
         # normalização) dentro do próprio encoder único: sem processo
         # novo e sem re-encode; desligado = comando idêntico ao de antes.
         self.processing_filter = station_processing_filter(self.station_id)

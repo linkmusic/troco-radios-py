@@ -1580,8 +1580,8 @@ _NO_MUSIC_WARNED = {}  # station_id -> timestamp do último aviso (1/hora)
 
 
 def _warn_no_music(station_id: int):
-    """Avisa 1 vez por hora (nos logs) quando o AutoDJ cai no fallback
-    porque nenhuma playlist habilitada tem música para tocar."""
+    """Avisa 1 vez por hora (nos logs) quando nenhuma playlist
+    habilitada tem música para tocar (estação fica em silêncio)."""
     now = time.time()
     if now - _NO_MUSIC_WARNED.get(station_id, 0) < 3600:
         return
@@ -1590,36 +1590,11 @@ def _warn_no_music(station_id: int):
         from database import log_station_event
         log_station_event(
             station_id, "warning",
-            "AutoDJ sem música: nenhuma playlist habilitada tem músicas — "
-            "tocando o arquivo de fallback. Adicione músicas a uma playlist "
-            "ou desabilite as playlists vazias.")
+            "AutoDJ sem música: nenhuma playlist habilitada tem músicas. "
+            "Adicione músicas a uma playlist ou desabilite as playlists "
+            "vazias.")
     except Exception:
         pass
-
-
-def _fallback_media(conn, station_id: int):
-    """Arquivo de fallback da estação (tocado quando não há mais nada)."""
-    station = conn.execute(
-        "SELECT fallback_path FROM stations WHERE id=?", (station_id,)
-    ).fetchone()
-    if not station or not station["fallback_path"]:
-        return None
-    path = Path(station["fallback_path"])
-    if not path.exists():
-        return None
-    return _normalize_song({
-        "id": None,
-        "station_id": station_id,
-        "path": str(path),
-        "filename": path.name,
-        "title": path.stem,
-        "artist": "",
-        "album": "",
-        "duration": 0,
-        "playlist_id": None,
-        "playlist_name": None,
-        "is_fallback": True,
-    })
 
 
 def _triggered_playlist_ids(conn, station_id: int):
@@ -1909,7 +1884,7 @@ def pick_next_song(station_id: int, now: datetime = None, consume: bool = False,
     """Escolhe a próxima música da estação. Retorna dict ou None.
 
     Ordem (igual ao AutoDJ original): 1) fila (pedidos e itens manuais),
-    2) playlists por agendamento/peso, 3) arquivo de fallback da estação.
+    2) playlists por agendamento/peso.
     Com consume=True, o item da fila é marcado como tocado e os pedidos
     prontos são promovidos para a fila. Sem consume, só espreita.
     `ignore_queue`: sorteia uma música NOVA das playlists, sem devolver
@@ -2040,10 +2015,10 @@ def pick_next_song(station_id: int, now: datetime = None, consume: bool = False,
                                    "members": members})
         if not candidates:
             _warn_no_music(station_id)
-            return _fallback_media(conn, station_id)
+            return None
         # Sorteio com retry: uma playlist sorteada sem música sai da
-        # rotação e o sorteio recomeça; o fallback só toca quando não
-        # sobra nenhuma candidata com música.
+        # rotação e o sorteio recomeça; sem candidata com música,
+        # a estação fica em silêncio (sem arquivo fallback).
         while candidates:
             total_weight = sum(max(1, p["weight"]) for p in candidates)
             pick = random.uniform(0, total_weight)
@@ -2173,10 +2148,10 @@ def pick_next_song(station_id: int, now: datetime = None, consume: bool = False,
                 # Só o ensure_queue passa exclude_ids: todas as músicas
                 # das playlists já estão na fila — não há nada novo para
                 # enfileirar agora (e NÃO é falta de música: sem aviso
-                # no log e sem tocar o fallback).
+                # no log).
                 return None
             _warn_no_music(station_id)
-            return _fallback_media(conn, station_id)
+            return None
         if chosen.get("play_order") == "sequential":
             _reset_at = _QUEUE_RESET_AT.get(chosen["id"])
             if _reset_at is not None:

@@ -21,6 +21,36 @@ _TZ_CACHE = {}  # station_id -> (timestamp, tz_name)
 _TZ_TTL = 60.0
 
 
+def official_timezones() -> list:
+    """Lista de fusos igual à do AzuraCast oficial (PHP
+    DateTimeZone::listIdentifiers): só os fusos IANA canônicos +
+    Etc/* + UTC, sem duplicados/apelidos antigos nem nomes internos
+    (posix/, right/, Factory, localtime, Brazil/*, US/*...)."""
+    names = set()
+    try:
+        with open("/usr/share/zoneinfo/tzdata.zi",
+                  encoding="utf-8", errors="ignore") as fh:
+            for line in fh:
+                parts = line.split()
+                if len(parts) >= 2 and parts[0] == "Z":
+                    names.add(parts[1])
+                elif len(parts) >= 3 and parts[0] == "L":
+                    # Links Etc/* e UTC fazem parte da lista oficial.
+                    if parts[2].startswith("Etc/") or parts[2] == "UTC":
+                        names.add(parts[2])
+    except OSError:
+        names = set()
+    if not names:
+        skip_prefixes = ("posix/", "right/", "Brazil/", "Canada/",
+                         "Chile/", "Mexico/", "US/", "Australia/")
+        names = {n for n in available_timezones()
+                 if not n.startswith(skip_prefixes)
+                 and n not in ("Factory", "localtime")}
+    names.discard("Factory")
+    names.add("UTC")
+    return sorted(names)
+
+
 def valid_timezone(name) -> bool:
     """True se o nome é um fuso IANA válido (ex.: America/Sao_Paulo)."""
     if not name or not isinstance(name, str):
