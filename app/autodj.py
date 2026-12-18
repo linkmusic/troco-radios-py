@@ -2839,11 +2839,11 @@ def set_now_playing(station_id: int, media: dict):
     )
     conn.commit()
     conn.close()
-    # Webhook: a música mudou (ao vivo ou AutoDJ). Se a mesma música for
+    # Registro da troca de música. Se a mesma música for
     # registrada duas vezes seguidas (ex.: retomada após o ao vivo), o
-    # histórico atualiza mas o webhook não dispara de novo.
+    # histórico atualiza mas o evento não repete.
     if _is_jingle:
-        return  # sem webhook/evento de música p/ jingle (oficial)
+        return  # sem evento de música p/ jingle (oficial)
     if prev and prev["media_id"] == media["id"] and prev["title"] == media.get("title", ""):
         return
     from database import log_station_event
@@ -2854,12 +2854,6 @@ def set_now_playing(station_id: int, media: dict):
         log_station_event(station_id, "song",
                           "Tocando: " + (media.get("title") or "?") +
                           " — " + (media.get("artist") or ""))
-    from webhooks import fire
-    fire(station_id,
-         "song_changed_live" if media.get("is_live") else "song_changed",
-         {"title": media.get("title", ""), "artist": media.get("artist", ""),
-          "duration": media.get("duration", 0),
-          "playlist": media.get("playlist_name", "")})
 
 
 def set_live_metadata(station_id: int, artist: str = "", title: str = ""):
@@ -4107,14 +4101,6 @@ def radio_stream(station_id: int):
         except Exception:
             pass
         is_live = live_is_fresh(station_id)
-        if is_live and not was_live:
-            from webhooks import fire
-            fire(station_id, "live_connect",
-                 {"dj": live_dj_name(station_id) or "DJ"})
-        if not is_live and was_live:
-            from webhooks import fire
-            fire(station_id, "live_disconnect",
-                 {"dj": live_dj_name(station_id) or "DJ"})
         was_live = is_live
         if is_live:
             yield from _live_stream(station_id)

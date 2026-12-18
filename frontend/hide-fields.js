@@ -16,7 +16,8 @@
     'Enviar Configuração do Stereo Tool',
     'Upload Stereo Tool Configuration',
     'Arquivo Fallback Personalizado', 'Custom Fallback File',
-    'Arquivo de Fallback Personalizado'
+    'Arquivo de Fallback Personalizado',
+    'Gerenciar web hooks', 'Manage Station Web Hooks'
   ];
   // Configurações sem efeito possível nesta instalação (escondidas
   // em vez de salvar um valor que nunca vale):
@@ -86,7 +87,9 @@
       'Enviar Configuração do Stereo Tool',
       'Upload Stereo Tool Configuration',
       'Arquivo Fallback Personalizado', 'Custom Fallback File',
-      'Arquivo de Fallback Personalizado'
+      'Arquivo de Fallback Personalizado',
+      // Web Hooks removidos do painel e da lógica:
+      'Web Hooks', 'Webhooks'
     ];
     function ehTerceiro(txt) {
       txt = (txt || '').trim();

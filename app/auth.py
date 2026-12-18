@@ -364,7 +364,7 @@ STATION_PERMISSIONS = [
     "manage station broadcasting", "manage station streamers",
     "manage station mounts", "manage station remotes",
     "manage station media", "delete station media",
-    "manage station automation", "manage station web hooks",
+    "manage station automation",
     "manage station podcasts",
 ]
 
@@ -386,8 +386,6 @@ PERMISSION_ALIASES = {
     "media_delete": ("delete station media",),
     "delete_media": ("delete station media",),
     "automation": ("manage station automation",),
-    "webhooks": ("manage station web hooks",),
-    "web_hooks": ("manage station web hooks",),
     "podcasts": ("manage station podcasts",),
     "broadcast": ("manage station broadcasting",),
     # Sem "edit" genérico: cada recurso exige sua permissão oficial.

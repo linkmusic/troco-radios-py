@@ -159,7 +159,6 @@
  "Streamers desativados nesta estação": "このステーションではStreamersが無効です",
  "Tamanho da fila deve ser entre 1 e 20": "キューサイズは1〜20の範囲で指定してください",
  "Tipo de asset desconhecido": "不明なアセットタイプです",
- "Tipo de webhook inválido": "無効なwebhookタイプです",
  "Todas as estações iniciadas.": "すべてのステーションを開始しました。",
  "Todas as estações paradas.": "すべてのステーションを停止しました。",
  "Todas as estações reiniciadas.": "すべてのステーションを再起動しました。",

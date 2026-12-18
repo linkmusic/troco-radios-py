@@ -68,7 +68,6 @@ SETTINGS_DEFAULTS = {
     "ip_source": "cloudflare",  # atrás do túnel; "local" esconderia o ouvinte
     "api_access_control": "*",
     "enable_liquidsoap_editing": "1",
-    "enable_all_webhooks": "1",
     "filter_local_user_urls": "1",
     "check_for_updates": "1",
     "acme_email": "",
@@ -101,7 +100,7 @@ SETTINGS_DEFAULTS = {
 _SETTINGS_BOOL_KEYS = {
     "prefer_browser_url", "use_radio_proxy", "enable_static_nowplaying",
     "sync_disabled", "always_use_ssl", "enable_liquidsoap_editing",
-    "enable_all_webhooks", "filter_local_user_urls", "check_for_updates",
+    "filter_local_user_urls", "check_for_updates",
     "mail_enabled", "mail_smtp_secure", "use_external_album_art_in_apis",
     "use_external_album_art_when_processing_media", "backup_enabled",
     "backup_exclude_media",
@@ -150,7 +149,7 @@ def _save_settings(payload: dict):
     # instance_name presente vence um site_name velho reenviado junto.
     if payload.get("instance_name") is not None:
         payload["site_name"] = payload.pop("instance_name")
-    # O envio de e-mail (webhooks) lê smtp_*; o formulário oficial
+    # O envio de e-mail lê smtp_*; o formulário oficial
     # grava mail_smtp_* — espelha p/ a configuração valer de verdade.
     for mail_key, smtp_key in (
             ("mail_smtp_host", "smtp_host"),
@@ -1198,7 +1197,6 @@ def oficial_vue_permissions(user: dict = Depends(require_admin)):
             "manage station media": "Gerenciar mídia",
             "delete station media": "Excluir mídia",
             "manage station automation": "Gerenciar automação",
-            "manage station web hooks": "Gerenciar web hooks",
             "manage station podcasts": "Gerenciar podcasts",
         },
     }
@@ -1588,7 +1586,7 @@ def oficial_send_test_message(payload: dict,
     email = str((payload or {}).get("email") or "").strip()
     if not email or "@" not in email:
         raise HTTPException(400, "Informe o e-mail de destino do teste.")
-    from webhooks import send_mail
+    from mailer import send_mail
     try:
         send_mail(email, "Mensagem de teste — Troço Rádios",
                   "Esta é uma mensagem de teste do painel Troço Rádios. "

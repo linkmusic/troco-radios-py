@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.156 — sem Web Hooks
+
+- Web Hooks removidos do painel e da lógica (aba, endpoints CRUD/
+  teste, disparos e permissão). Tabela antiga e backup continuam
+  compatíveis; nada lê nem dispara webhook. O envio de e-mail de
+  teste do admin continua igual.
+
 ## 2.0.155 — fusos com UTC na frente
 
 - Lista de fusos no formato do oficial: "(UTC-03:00)

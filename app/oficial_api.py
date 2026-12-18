@@ -1220,7 +1220,7 @@ async def flow_upload_chunk(station_id: int, request: Request,
 
 # ---------------------------------------------------------------------------
 # Adaptadores oficiais — recursos da estação (listas, mounts, remotes,
-# streamers, webhooks, fila, histórico, ouvintes, relatórios, podcasts,
+# streamers, fila, histórico, ouvintes, relatórios, podcasts,
 # SFTP, perfil, marca, logs, controle). Camada 2, após a varredura de todas
 # as páginas do painel em 2026-12-09 (decisão do projeto: testar tudo e
 # corrigir os erros de solicitação).
@@ -3122,95 +3122,6 @@ def oficial_download_broadcast(station_id: int, streamer_id: int,
                   ".ogg": "audio/ogg", ".opus": "audio/opus"}.get(
                       p.suffix.lower(), "application/octet-stream")
     return FileResponse(p, media_type=media_type, filename=p.name)
-
-
-# --- Webhooks ---------------------------------------------------------------
-
-def _azura_webhook(station: dict, row: dict, show_secrets: bool = False) -> dict:
-    # URL/config do webhook costumam carregar segredo (token do
-    # Discord etc.): viewer vê nome/tipo, não o destino.
-    return {
-        "id": row["id"], "name": row.get("name"), "type": row.get("type"),
-        "is_enabled": _bool(row.get("is_enabled")),
-        "triggers": _json_list(row.get("triggers")),
-        "config": _json_obj(row.get("config")) if show_secrets else {},
-        "metadata": {},
-        "url": row.get("url") if show_secrets else None,
-        "links": {"self": f"/api/station/{station['id']}/webhook/{row['id']}"},
-    }
-
-
-def _webhook_payload(payload: dict) -> dict:
-    out = dict(payload)
-    if isinstance(out.get("triggers"), list):
-        out["triggers"] = json.dumps(out["triggers"])
-    return out
-
-
-@router.get("/api/station/{station_id}/webhooks")
-def oficial_list_webhooks(station_id: int, request: Request,
-                          user: dict = Depends(require_station_view)):
-    station = _station_or_404(station_id)
-    conn = get_conn()
-    rows = conn.execute(
-        "SELECT * FROM webhooks WHERE station_id=? ORDER BY name",
-        (station_id,)).fetchall()
-    show = _can_see_secrets(user, station_id, "manage station web hooks")
-    mapped = [_azura_webhook(station, dict(r), show_secrets=show)
-              for r in rows]
-    conn.close()
-    row_count, current, search = _dt_params(request, default_row_count=0)
-    return _dt_page(mapped, row_count, current, search, keys=("name", "type"))
-
-
-@router.post("/api/station/{station_id}/webhooks")
-def oficial_create_webhook(station_id: int, payload: dict,
-                           user: dict = Depends(require_station_edit)):
-    import routes as _routes
-    station = _station_or_404(station_id)
-    _require_manage(user, station_id, "manage station web hooks")
-    created = _routes.create_webhook(station_id, _webhook_payload(payload), user)
-    return _azura_webhook(station, created, show_secrets=True)
-
-
-@router.get("/api/station/{station_id}/webhook/{webhook_id}")
-def oficial_get_webhook(station_id: int, webhook_id: int,
-                        user: dict = Depends(require_station_view)):
-    station = _station_or_404(station_id)
-    row = _row_in_station("webhooks", webhook_id, station_id, "Webhook")
-    show = _can_see_secrets(user, station_id, "manage station web hooks")
-    return _azura_webhook(station, row, show_secrets=show)
-
-
-@router.put("/api/station/{station_id}/webhook/{webhook_id}")
-def oficial_update_webhook(station_id: int, webhook_id: int, payload: dict,
-                           user: dict = Depends(require_station_edit)):
-    import routes as _routes
-    station = _station_or_404(station_id)
-    _require_manage(user, station_id, "manage station web hooks")
-    _row_in_station("webhooks", webhook_id, station_id, "Webhook")
-    updated = _routes.update_webhook(webhook_id, _webhook_payload(payload), user)
-    return _azura_webhook(station, updated, show_secrets=True)
-
-
-@router.delete("/api/station/{station_id}/webhook/{webhook_id}")
-def oficial_delete_webhook(station_id: int, webhook_id: int,
-                           user: dict = Depends(require_station_edit)):
-    import routes as _routes
-    _station_or_404(station_id)
-    _require_manage(user, station_id, "manage station web hooks")
-    _row_in_station("webhooks", webhook_id, station_id, "Webhook")
-    return _routes.delete_webhook(webhook_id, user)
-
-
-@router.post("/api/station/{station_id}/webhook/{webhook_id}/test")
-def oficial_test_webhook(station_id: int, webhook_id: int,
-                         user: dict = Depends(require_station_edit)):
-    import routes as _routes
-    _station_or_404(station_id)
-    _require_manage(user, station_id, "manage station web hooks")
-    _row_in_station("webhooks", webhook_id, station_id, "Webhook")
-    return _routes.test_webhook(webhook_id, user)
 
 
 # --- Fila (queue) -------------------------------------------------------------

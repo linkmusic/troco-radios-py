@@ -367,7 +367,7 @@ def update_remote_now_playing(station_id: int, title: str, artist: str,
     """Grava a música do relay no now_playing da estação, SÓ quando mudou.
 
     Também registra no histórico (play_history guarda título/artista
-    próprios quando não há mídia local) e dispara o webhook de troca de
+    próprios quando não há mídia local).
     música, como o set_now_playing do AutoDJ. Retorna True se mudou.
     """
     title = fix_mojibake((title or "").strip())
@@ -433,13 +433,6 @@ def update_remote_now_playing(station_id: int, title: str, artist: str,
     if source_name:
         label += f" ({source_name})"
     log_station_event(station_id, "song", label)
-    try:
-        from webhooks import fire
-        fire(station_id, "song_changed",
-             {"title": title, "artist": artist, "duration": 0,
-              "playlist": source_name or "Relay"})
-    except Exception:
-        pass
     return True
 
 

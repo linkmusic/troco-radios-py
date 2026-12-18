@@ -623,13 +623,11 @@ def startup():
     # ativa já começa tocando na inicialização, então o "Tocando agora"
     # e o stream existem mesmo sem nenhum ouvinte conectado.
     from broadcast import get_broadcaster
-    from webhooks import fire
     conn = get_conn()
     for st in conn.execute(
             "SELECT id, short_name FROM stations WHERE is_enabled=1"):
         try:
             get_broadcaster(st["id"], st["short_name"])
-            fire(st["id"], "station_online", {})
         except Exception as e:
             print(f"AVISO: não foi possível iniciar a estação {st['short_name']}: {e}")
     conn.close()

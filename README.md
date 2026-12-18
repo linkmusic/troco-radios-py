@@ -32,7 +32,7 @@ pequena.
   com agenda, WebDJ no navegador e gravação opcional.
 - Mounts MP3/AAC, HLS, relays remotos, páginas públicas, player,
   histórico, pedidos de música, podcasts e agenda.
-- Usuários, funções/permissões, chaves de API, webhooks, SFTP,
+- Usuários, funções/permissões, chaves de API, SFTP,
   relatórios de ouvintes e hora certa falada.
 - Backup/restauração em formato compatível com o backup global do
   AzuraCast (`.zip`/`.tar.gz` com banco e mídia das estações).

@@ -137,7 +137,7 @@ def _can_view_station(user, station_id):
 def _station_id_for_request(request: Request):
     """Resolve o station_id da rota a partir dos parâmetros do caminho
     (station_id direto, ou o dono do objeto: playlist, mídia, streamer,
-    mount, webhook, remote, fila, agenda, podcast, episódio, SFTP, HLS,
+    mount, remote, fila, agenda, podcast, episódio, SFTP, HLS,
     grupo, pasta, ouvinte, item não processável). None se não achar."""
     p = request.path_params
     path = request.url.path
@@ -159,7 +159,6 @@ def _station_id_for_request(request: Request):
             ("media_id", "SELECT station_id FROM media WHERE id=?"),
             ("streamer_id", "SELECT station_id FROM streamers WHERE id=?"),
             ("mount_id", "SELECT station_id FROM mount_points WHERE id=?"),
-            ("webhook_id", "SELECT station_id FROM webhooks WHERE id=?"),
             ("remote_id", "SELECT station_id FROM station_remotes WHERE id=?"),
             ("queue_id", "SELECT station_id FROM station_queue WHERE id=?"),
             ("podcast_id", "SELECT station_id FROM podcasts WHERE id=?"),
@@ -245,7 +244,6 @@ _ROUTE_PERMISSIONS = (
     (("streamers", "streamer"), "manage station streamers"),
     (("remotes", "remote"), "manage station remotes"),
     (("mounts", "mount"), "manage station mounts"),
-    (("webhooks", "webhook"), "manage station web hooks"),
     (("podcasts", "podcast", "podcast-episodes"), "manage station podcasts"),
     (("playlists", "playlist", "playlist-groups", "playlist-folders",
       "schedule", "autodj", "autodj-config", "hora-certa", "queue",
@@ -866,9 +864,6 @@ def update_station(station_id: int, payload: dict, user: dict = Depends(require_
     row = conn.execute("SELECT * FROM stations WHERE id=?", (station_id,)).fetchone()
     conn.close()
     if "is_enabled" in fields and bool(fields["is_enabled"]) != bool(station["is_enabled"]):
-        from webhooks import fire
-        fire(station_id, "station_online" if fields["is_enabled"]
-             else "station_offline", {})
         # Reativou: a transmissão nasce agora (antes só no restart do
         # servidor ou no primeiro ouvinte). Desativou: para a transmissão.
         if fields["is_enabled"]:
@@ -1217,7 +1212,7 @@ def download_recording(station_id: int, name: str,
 @router.post("/api/stations/{station_id}/clone")
 def clone_station(station_id: int, user: dict = Depends(require_admin)):
     """Clona a estação (só admin): configurações, playlists/músicas,
-    mounts, webhooks, remotes, DJs, SFTP, podcasts/episódios, HLS e
+    mounts, remotes, DJs, SFTP, podcasts/episódios, HLS e
     agendamentos — com ARQUIVOS PRÓPRIOS (cópia no disco, não o mesmo
     arquivo da origem), porta do DJ e senhas novas (estação, DJs e
     SFTP; relay sem senha) e agendas apontando p/ o clone. O clone
@@ -1405,7 +1400,6 @@ def clone_station(station_id: int, user: dict = Depends(require_admin)):
             if row["playlist_id"] in playlist_map else None))
         _clone_rows("mount_points", lambda row, v: {
             **v, "intro_path": _own_path(row.get("intro_path") or "")})
-        _clone_rows("webhooks")
         _clone_rows("station_hls_streams")
         _clone_rows("station_remotes", lambda row, v: {
             **v, "admin_password": "", "source_password": ""})
@@ -2621,7 +2615,7 @@ def station_dashboard(station_id: int,
         "enableRequests": bool(st["enable_requests"]),
         "features": {
             "media": True, "sftp": True, "podcasts": True,
-            "streamers": True, "webhooks": True,
+            "streamers": True,
             "requests": bool(st["enable_requests"]),
             "mountPoints": True, "hlsStreams": True,
             "remoteRelays": True, "customLiquidsoapConfig": False,
@@ -2781,9 +2775,6 @@ def _register_hls_listener(station_id: int, ip: str, ua: str,
             conn.commit()
             if do_geo:
                 resolve_location_async(ip, cur.lastrowid)
-            from webhooks import fire
-            fire(station_id, "listener_gained",
-                 {"listener_id": cur.lastrowid})
             return
         conn.commit()
     finally:
@@ -2803,8 +2794,6 @@ def _register_listener(station_id: int, ip: str, ua: str,
     conn.close()
     if do_geo:
         resolve_location_async(ip, listener_id)
-    from webhooks import fire
-    fire(station_id, "listener_gained", {"listener_id": listener_id})
     return listener_id
 
 
@@ -2831,8 +2820,6 @@ def _close_listener(station_id: int, listener_id: int):
             (listener_id,))
     conn.commit()
     conn.close()
-    from webhooks import fire
-    fire(station_id, "listener_lost", {"listener_id": listener_id})
 
 
 # ---------- Stream por mount (oficial: /listen/<apelido>/<mount>) ----------
@@ -6039,122 +6026,6 @@ def delete_mount(mount_id: int, user: dict = Depends(require_station_edit)):
     return {"status": "deleted"}
 
 
-# ---------- Webhooks ----------
-
-@router.get("/api/stations/{station_id}/webhooks")
-def list_webhooks(station_id: int, user: dict = Depends(require_station_view)):
-    _station_or_404(station_id)
-    conn = get_conn()
-    rows = conn.execute(
-        "SELECT * FROM webhooks WHERE station_id=? ORDER BY name", (station_id,)
-    ).fetchall()
-    conn.close()
-    out = [dict(r) for r in rows]
-    # URL/config carregam segredo (token do Discord/Telegram etc.):
-    # quem só visualiza a estação vê nome/tipo, não o destino — igual
-    # à camada oficial (antes esta lista entregava tudo ao viewer).
-    if not user_can(user, station_id, "manage station web hooks"):
-        for row in out:
-            row["url"] = None
-            row["config"] = "{}"
-    return out
-
-
-def _normalize_webhook_payload(payload: dict) -> dict:
-    """Triggers/tipo/throttle válidos na gravação (valor inválido antes
-    gravava calado e o webhook nunca disparava, ou throttle texto
-    derrubava com 500 no int())."""
-    from webhooks import TRIGGERS, TYPES, parse_triggers
-    out = dict(payload)
-    if "triggers" in out:
-        triggers = [t for t in parse_triggers(out.get("triggers"))
-                    if t in TRIGGERS]
-        out["triggers"] = json.dumps(triggers)
-    if out.get("type") and out["type"] not in TYPES:
-        raise HTTPException(400, "Tipo de webhook inválido")
-    if "throttle_seconds" in out:
-        try:
-            out["throttle_seconds"] = max(
-                0, int(out.get("throttle_seconds") or 0))
-        except (TypeError, ValueError):
-            raise HTTPException(400, "throttle_seconds inválido")
-    if "is_enabled" in out:
-        out["is_enabled"] = 1 if out["is_enabled"] else 0
-    return out
-
-
-@router.post("/api/stations/{station_id}/webhooks")
-def create_webhook(station_id: int, payload: dict,
-                   user: dict = Depends(require_station_edit)):
-    _station_or_404(station_id)
-    payload = _normalize_webhook_payload(payload)
-    conn = get_conn()
-    cfg = payload.get("config") or {}
-    cur = conn.execute(
-        "INSERT INTO webhooks (station_id, name, type, url, triggers,"
-        " is_enabled, config, throttle_seconds)"
-        " VALUES (?,?,?,?,?,?,?,?)",
-        (station_id, payload.get("name", "Webhook"), payload.get("type", "generic"),
-         payload.get("url", ""), payload.get("triggers", "song_changed"),
-         payload.get("is_enabled", 1),
-         json.dumps(cfg) if isinstance(cfg, dict) else str(cfg),
-         int(payload.get("throttle_seconds", 0) or 0)),
-    )
-    conn.commit()
-    row = conn.execute("SELECT * FROM webhooks WHERE id=?", (cur.lastrowid,)).fetchone()
-    conn.close()
-    return dict(row)
-
-
-@router.put("/api/webhooks/{webhook_id}")
-def update_webhook(webhook_id: int, payload: dict,
-                   user: dict = Depends(require_station_edit)):
-    _row_or_404("webhooks", webhook_id, "Webhook")
-    payload = _normalize_webhook_payload(payload)
-    fields = {k: payload[k] for k in
-              ("name", "type", "url", "triggers", "is_enabled",
-               "throttle_seconds") if k in payload}
-    if "config" in payload:
-        cfg = payload["config"]
-        fields["config"] = (json.dumps(cfg) if isinstance(cfg, dict)
-                            else str(cfg))
-    if not fields:
-        return _row_or_404("webhooks", webhook_id, "Webhook")
-    conn = get_conn()
-    conn.execute(
-        f"UPDATE webhooks SET {', '.join(f'{k}=?' for k in fields)} WHERE id=?",
-        (*fields.values(), webhook_id),
-    )
-    conn.commit()
-    row = conn.execute("SELECT * FROM webhooks WHERE id=?", (webhook_id,)).fetchone()
-    conn.close()
-    return dict(row)
-
-
-@router.delete("/api/webhooks/{webhook_id}")
-def delete_webhook(webhook_id: int, user: dict = Depends(require_station_edit)):
-    _row_or_404("webhooks", webhook_id, "Webhook")
-    conn = get_conn()
-    conn.execute("DELETE FROM webhooks WHERE id=?", (webhook_id,))
-    conn.commit()
-    conn.close()
-    return {"status": "deleted"}
-
-
-@router.post("/api/webhooks/{webhook_id}/test")
-def test_webhook(webhook_id: int, user: dict = Depends(require_station_edit)):
-    from webhooks import test
-    hook = _row_or_404("webhooks", webhook_id, "Webhook")
-    result = test(hook)
-    if isinstance(result, dict):
-        ok = bool(result.get("ok", result.get("success")))
-        info = result.get("error") or result.get("message") or ""
-    else:
-        ok, info = result
-    return {"success": bool(ok), "ok": bool(ok), "message": info,
-            "error": "" if ok else info}
-
-
 # ---------- Relatórios / ouvintes ----------
 
 @router.get("/api/stations/{station_id}/schedule")
@@ -6860,7 +6731,7 @@ def serve_station_logo(station_id: int):
 @router.get("/api/stations/{station_id}/logs")
 def station_logs(station_id: int, kind: str = "", limit: int = 200,
                  user: dict = Depends(require_station_view)):
-    """Eventos reais da estação (música, ao vivo, webhook, sistema)."""
+    """Eventos reais da estação (música, ao vivo, sistema)."""
     _station_or_404(station_id)
     conn = get_conn()
     if kind:
