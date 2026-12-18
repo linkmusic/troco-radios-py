@@ -228,5 +228,9 @@
  "npm/node não encontrados no servidor": "sunucuda npm/node bulunamadı",
  "Tocador das estações": "İstasyon oynatıcısı",
  "Transmissão HLS": "HLS yayını",
- "Eventos da estação": "İstasyon etkinlikleri"
+ "Eventos da estação": "İstasyon etkinlikleri",
+ "A instalação já foi concluída": "Kurulum zaten tamamlandı",
+ "A senha precisa ter ao menos 8 caracteres": "Şifre en az 8 karakter olmalıdır",
+ "E-mail inválido": "Geçersiz e-posta",
+ "Informe o nome da rádio": "İstasyon adını girin"
 }

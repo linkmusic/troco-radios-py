@@ -228,5 +228,9 @@
  "npm/node não encontrados no servidor": "npm/node ble ikke funnet på serveren",
  "Tocador das estações": "Stasjonsspiller",
  "Transmissão HLS": "HLS-sending",
- "Eventos da estação": "Stasjonshendelser"
+ "Eventos da estação": "Stasjonshendelser",
+ "A instalação já foi concluída": "Installasjonen er allerede fullført",
+ "A senha precisa ter ao menos 8 caracteres": "Passordet må være på minst 8 tegn",
+ "E-mail inválido": "Ugyldig e-postadresse",
+ "Informe o nome da rádio": "Skriv inn navnet på stasjonen"
 }

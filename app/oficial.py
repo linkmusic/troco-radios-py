@@ -221,8 +221,120 @@ def _set_session_cookie(resp, request: Request, token: str,
                     secure=secure, path="/", max_age=max_age)
 
 
+
+def _needs_setup() -> bool:
+    conn = get_conn()
+    try:
+        return conn.execute(
+            "SELECT COUNT(*) c FROM users").fetchone()["c"] == 0
+    finally:
+        conn.close()
+
+
+def _setup_html(locale: str) -> str:
+    """Tela de instalação (primeiro acesso), como no AzuraCast
+    oficial: cria a conta de administrador e a primeira rádio."""
+    t = lambda key: _html.escape(translate(locale, key))
+    options = "".join(
+        f'<option value="{code}"'
+        + (" selected" if code == locale else "")
+        + f'>{label}</option>'
+        for code, label in SUPPORTED_LOCALES.items())
+    timezones = ["America/Sao_Paulo", "America/Fortaleza",
+                 "America/Manaus", "America/Belem", "America/Cuiaba",
+                 "America/Rio_Branco", "America/Noronha",
+                 "Europe/Lisbon", "Europe/London", "Europe/Berlin",
+                 "Europe/Paris", "Europe/Madrid", "America/New_York",
+                 "America/Mexico_City", "Asia/Tokyo", "UTC"]
+    tz_options = "".join(f'<option value="{tz}">{tz}</option>'
+                         for tz in timezones)
+    return f"""<!DOCTYPE html>
+<html lang="{html_lang(locale)}" data-bs-theme="dark">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{t('setup_title')} — Troço Rádios</title>
+<style>
+html{{color-scheme:dark}}body{{margin:0;min-height:100vh;display:flex;
+align-items:center;justify-content:center;background:#000;color:#f5f5f5;
+font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:1rem}}
+.card{{background:#111;border:1px solid #262626;border-radius:.5rem;
+box-shadow:0 12px 40px rgba(0,0,0,.6);max-width:520px;width:100%;
+padding:2rem}}h1{{font-size:1.4rem;margin:0 0 .5rem;text-align:center}}
+.sub{{color:#a3a3a3;text-align:center;margin:0 0 1.5rem}}
+h2{{font-size:1rem;color:#fb923c;margin:1.5rem 0 .75rem}}
+label{{display:block;margin:.75rem 0 .25rem;font-weight:600}}
+input,select{{width:100%;box-sizing:border-box;background:#171717;
+border:1px solid #333;border-radius:.375rem;color:#f5f5f5;
+padding:.6rem .75rem}}input:focus,select:focus{{outline:none;
+border-color:#ff6b00;box-shadow:0 0 0 .25rem rgba(255,107,0,.25)}}
+.hint{{color:#737373;font-size:.85rem;margin-top:.25rem}}
+button{{width:100%;margin-top:1.75rem;background:#ff6b00;border:0;
+border-radius:.375rem;color:#fff;font-weight:700;padding:.8rem;
+cursor:pointer}}button:hover{{background:#e65c00}}
+#erro{{display:none;background:#3b1111;border:1px solid #7f1d1d;
+border-radius:.375rem;padding:.75rem;margin-bottom:1rem}}
+.lang{{position:fixed;top:1rem;right:1rem}}
+.lang select{{width:auto;background:#111;padding:.25rem .5rem}}
+</style></head><body>
+<nav class="lang"><select aria-label="Language"
+onchange="location.href='/setup?lang='+this.value">{options}</select></nav>
+<div class="card">
+<h1>{t('setup_title')}</h1>
+<p class="sub">{t('setup_welcome')}</p>
+<div id="erro" role="alert"></div>
+<form id="setup-form">
+<h2>{t('setup_admin_account')}</h2>
+<label for="name">{t('setup_your_name')}</label>
+<input id="name" name="name" autocomplete="name">
+<label for="email">{t('setup_email')}</label>
+<input id="email" name="email" type="email" required
+ autocomplete="email" placeholder="nome@exemplo.com">
+<label for="password">{t('setup_password')}</label>
+<input id="password" name="password" type="password" required
+ minlength="8" autocomplete="new-password">
+<div class="hint">{t('setup_password_hint')}</div>
+<h2>{t('setup_station')}</h2>
+<label for="station_name">{t('setup_station_name')}</label>
+<input id="station_name" name="station_name" required>
+<label for="station_description">{t('setup_station_description')}</label>
+<input id="station_description" name="station_description">
+<label for="timezone">{t('setup_timezone')}</label>
+<select id="timezone" name="timezone">{tz_options}</select>
+<button type="submit">{t('setup_button')}</button>
+</form></div>
+<script>
+document.getElementById('setup-form').addEventListener('submit',
+async function (ev) {{
+  ev.preventDefault();
+  var data = Object.fromEntries(new FormData(ev.target).entries());
+  var resp = await fetch('/api/setup', {{method: 'POST',
+    headers: {{'Content-Type': 'application/json'}},
+    body: JSON.stringify(data)}});
+  if (resp.ok) {{ location.href = '/login'; return; }}
+  var body = await resp.json().catch(function () {{ return {{}}; }});
+  var erro = document.getElementById('erro');
+  erro.textContent = body.detail || 'Erro ' + resp.status;
+  erro.style.display = 'block';
+}});
+</script></body></html>"""
+
+
+@router.get("/setup")
+def setup_page(request: Request):
+    if not _needs_setup():
+        return RedirectResponse(url="/login", status_code=303)
+    locale = resolve_locale(request)
+    resp = HTMLResponse(_setup_html(locale))
+    if request.query_params.get("lang"):
+        resp.set_cookie(LOCALE_COOKIE, locale, max_age=365 * 86400,
+                        path="/", samesite="lax")
+    return resp
+
+
 @router.get("/login")
 def login_page(request: Request):
+    if _needs_setup():
+        return RedirectResponse(url="/setup", status_code=303)
     locale = resolve_locale(request)
     # Link mágico do admin: /login?token=... entra direto, sem senha.
     token = request.query_params.get("token") or ""
@@ -391,7 +503,7 @@ def _dashboard_html(user, request=None) -> str:
 <link rel="stylesheet" href="/static/vite_dist/assets/Layout-Dx0ql2RE.css">
 {_internal_style}
 <!-- Crossfade, AutoCue, ReplayGain e pós-processamento fora do painel (CPU); desligados no motor. -->
-<script src="/static/hide-fields.js?v=2.0.147"></script>
+<script src="/static/hide-fields.js?v=2.0.148"></script>
 </head>
 <body class="page-full">
 <div id="app"></div>

@@ -71,10 +71,11 @@ curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/inst
 ```
 
 O instalador cria o usuário de serviço `troco-radios`, instala em
-`/opt/troco-radios-py`, gera uma senha inicial forte, sobe o serviço
-systemd `troco-radios` e mostra a URL e o login **uma única vez**.
-Anote a senha e troque no primeiro acesso
-(Administração → Usuários).
+`/opt/troco-radios-py` e sobe o serviço systemd `troco-radios`.
+No **primeiro acesso** pelo navegador, igual ao AzuraCast oficial,
+abre a tela de instalação: você escolhe seu **e-mail e senha** de
+administrador e já cria sua **primeira rádio**. Não existe conta
+nem senha padrão.
 
 Portas padrão:
 
@@ -103,9 +104,9 @@ python3 main.py
 
 Abra <http://localhost:8000> (redireciona para `/login`).
 
-Sem `TROCO_ADMIN_PASSWORD`, o primeiro acesso cria
-`admin@localhost` com senha aleatória impressa **uma vez** no log.
-Não existe senha padrão conhecida.
+Sem `TROCO_ADMIN_PASSWORD`, o primeiro acesso abre a tela de
+instalação (`/setup`), igual ao AzuraCast oficial: você escolhe
+e-mail e senha de administrador e cria a primeira rádio.
 
 ## Configuração
 

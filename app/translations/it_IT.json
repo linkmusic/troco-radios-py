@@ -228,5 +228,9 @@
  "npm/node não encontrados no servidor": "npm/node non trovati sul server",
  "Tocador das estações": "Lettore delle stazioni",
  "Transmissão HLS": "Trasmissione HLS",
- "Eventos da estação": "Eventi della stazione"
+ "Eventos da estação": "Eventi della stazione",
+ "A instalação já foi concluída": "L'installazione è già stata completata",
+ "A senha precisa ter ao menos 8 caracteres": "La password deve contenere almeno 8 caratteri",
+ "E-mail inválido": "E-mail non valida",
+ "Informe o nome da rádio": "Inserisci il nome della stazione"
 }

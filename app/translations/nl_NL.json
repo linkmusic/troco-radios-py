@@ -228,5 +228,9 @@
  "npm/node não encontrados no servidor": "npm/node niet gevonden op de server",
  "Tocador das estações": "Stationsspeler",
  "Transmissão HLS": "HLS-uitzending",
- "Eventos da estação": "Stationsgebeurtenissen"
+ "Eventos da estação": "Stationsgebeurtenissen",
+ "A instalação já foi concluída": "De installatie is al voltooid",
+ "A senha precisa ter ao menos 8 caracteres": "Het wachtwoord moet minstens 8 tekens bevatten",
+ "E-mail inválido": "Ongeldig e-mailadres",
+ "Informe o nome da rádio": "Voer de naam van het station in"
 }

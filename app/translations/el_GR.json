@@ -228,5 +228,9 @@
  "npm/node não encontrados no servidor": "το npm/node δεν βρέθηκαν στον διακομιστή",
  "Tocador das estações": "Πρόγραμμα αναπαραγωγής σταθμών",
  "Transmissão HLS": "Μετάδοση HLS",
- "Eventos da estação": "Συμβάντα σταθμού"
+ "Eventos da estação": "Συμβάντα σταθμού",
+ "A instalação já foi concluída": "Η εγκατάσταση έχει ήδη ολοκληρωθεί",
+ "A senha precisa ter ao menos 8 caracteres": "Ο κωδικός πρόσβασης πρέπει να έχει τουλάχιστον 8 χαρακτήρες",
+ "E-mail inválido": "Μη έγκυρο e-mail",
+ "Informe o nome da rádio": "Εισαγάγετε το όνομα του σταθμού"
 }

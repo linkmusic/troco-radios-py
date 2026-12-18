@@ -65,8 +65,8 @@ _files = sorted(_glob.glob(str(ROOT / "app" / "translations" / "*.json")))
 check("18 arquivos de tradução (pt usa o original)", len(_files) == 18,
       str(len(_files)))
 _tables = [_json.load(open(f)) for f in _files]
-check("230 mensagens em todos os idiomas",
-      all(len(t) == 230 for t in _tables),
+check("234 mensagens em todos os idiomas",
+      all(len(t) == 234 for t in _tables),
       str([len(t) for t in _tables]))
 check("mesmas chaves em todos os idiomas",
       all(set(t) == set(_tables[0]) for t in _tables))

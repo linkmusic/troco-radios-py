@@ -228,5 +228,9 @@
  "npm/node não encontrados no servidor": "服务器上未找到 npm/node",
  "Tocador das estações": "电台播放器",
  "Transmissão HLS": "HLS 广播",
- "Eventos da estação": "电台事件"
+ "Eventos da estação": "电台事件",
+ "A instalação já foi concluída": "安装已完成",
+ "A senha precisa ter ao menos 8 caracteres": "密码至少需要 8 个字符",
+ "E-mail inválido": "邮箱地址无效",
+ "Informe o nome da rádio": "请输入电台名称"
 }

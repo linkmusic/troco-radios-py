@@ -416,7 +416,15 @@ def startup():
         "disconnected_at IS NULL")
     conn.commit()
     count = conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"]
-    if count == 0:
+    if count == 0 and not (os.environ.get("TROCO_ADMIN_PASSWORD")
+                           or os.environ.get("AZURACAST_ADMIN_PASSWORD")):
+        # Instalação nova, igual ao AzuraCast oficial: a primeira
+        # visita abre /setup e a pessoa escolhe e-mail, senha e a
+        # primeira rádio. Sem conta padrão nenhuma.
+        print("AVISO: instalação nova — abra o painel no navegador "
+              "para criar a conta de administrador e a primeira rádio "
+              "(tela /setup).")
+    elif count == 0:
         # Sem senha padrão conhecida: ou a definida pelo operador no
         # ambiente, ou uma aleatória impressa uma única vez no log.
         admin_email = (os.environ.get("TROCO_ADMIN_EMAIL")

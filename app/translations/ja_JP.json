@@ -228,5 +228,9 @@
  "npm/node não encontrados no servidor": "サーバーに npm/node が見つかりません",
  "Tocador das estações": "ステーションプレーヤー",
  "Transmissão HLS": "HLS放送",
- "Eventos da estação": "ステーションイベント"
+ "Eventos da estação": "ステーションイベント",
+ "A instalação já foi concluída": "セットアップはすでに完了しています",
+ "A senha precisa ter ao menos 8 caracteres": "パスワードは8文字以上で入力してください",
+ "E-mail inválido": "無効なメールアドレスです",
+ "Informe o nome da rádio": "ステーション名を入力してください"
 }

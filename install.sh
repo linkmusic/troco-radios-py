@@ -9,7 +9,6 @@ BRANCH="${TROCO_BRANCH:-main}"
 INSTALL_DIR="${TROCO_INSTALL_DIR:-/opt/troco-radios-py}"
 SERVICE_USER="troco-radios"
 PORT_VALUE="${PORT:-8000}"
-ADMIN_EMAIL="${TROCO_ADMIN_EMAIL:-admin@localhost}"
 LOCALE_VALUE="${TROCO_LOCALE:-pt_BR}"
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -57,14 +56,11 @@ fi
 FIRST_INSTALL=0
 if [ ! -f "$INSTALL_DIR/.env" ]; then
   FIRST_INSTALL=1
-  ADMIN_PASSWORD="${TROCO_ADMIN_PASSWORD:-$(openssl rand -base64 24 | tr -d '/+=' | head -c 28)}"
-  umask 077
+    umask 077
   cat > "$INSTALL_DIR/.env" <<EOF
 HOST=0.0.0.0
 PORT=$PORT_VALUE
-TROCO_ADMIN_EMAIL=$ADMIN_EMAIL
-TROCO_ADMIN_PASSWORD=$ADMIN_PASSWORD
-TROCO_SFTP_PORT=2022
+TROCO_TROCO_SFTP_PORT=2022
 TROCO_LOCALE=$LOCALE_VALUE
 ENABLE_TUNNEL=0
 EOF
@@ -112,12 +108,12 @@ curl -fsS "http://127.0.0.1:$PORT_VALUE/api/health" >/dev/null
 
 SERVER_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 echo
-echo "Troço Rádios Py no ar: http://${SERVER_IP:-SEU-SERVIDOR}:$PORT_VALUE/login"
+echo "Troço Rádios Py no ar: http://${SERVER_IP:-SEU-SERVIDOR}:$PORT_VALUE/"
 echo "Portas: $PORT_VALUE painel/streams · 8001 encoder ao vivo · 2022 SFTP"
 if [ "$FIRST_INSTALL" -eq 1 ]; then
-  echo "Login inicial: $ADMIN_EMAIL"
-  echo "Senha inicial: $ADMIN_PASSWORD"
-  echo "Anote agora e troque em Administração > Usuários."
+  echo "Primeiro acesso: abra o endereço acima no navegador e crie"
+  echo "sua conta de administrador (e-mail e senha seus) e sua"
+  echo "primeira rádio, igual ao AzuraCast oficial."
 fi
 echo "Logs: journalctl -u troco-radios -f"
 echo "Coloque HTTPS (Caddy/Nginx/Cloudflare) na frente antes de expor o painel."

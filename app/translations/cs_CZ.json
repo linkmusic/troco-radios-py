@@ -228,5 +228,9 @@
  "npm/node não encontrados no servidor": "npm/node na serveru nenalezeny",
  "Tocador das estações": "Přehrávač stanic",
  "Transmissão HLS": "Vysílání HLS",
- "Eventos da estação": "Události stanice"
+ "Eventos da estação": "Události stanice",
+ "A instalação já foi concluída": "Instalace již byla dokončena",
+ "A senha precisa ter ao menos 8 caracteres": "Heslo musí mít alespoň 8 znaků",
+ "E-mail inválido": "Neplatný e-mail",
+ "Informe o nome da rádio": "Zadejte název stanice"
 }

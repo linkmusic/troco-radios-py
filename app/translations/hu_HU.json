@@ -228,5 +228,9 @@
  "npm/node não encontrados no servidor": "az npm/node nem található a szerveren",
  "Tocador das estações": "Állomáslejátszó",
  "Transmissão HLS": "HLS-adás",
- "Eventos da estação": "Állomásesemények"
+ "Eventos da estação": "Állomásesemények",
+ "A instalação já foi concluída": "A telepítés már befejeződött",
+ "A senha precisa ter ao menos 8 caracteres": "A jelszónak legalább 8 karakterből kell állnia",
+ "E-mail inválido": "Érvénytelen e-mail-cím",
+ "Informe o nome da rádio": "Adja meg az állomás nevét"
 }

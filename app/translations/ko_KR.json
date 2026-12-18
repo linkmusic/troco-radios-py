@@ -228,5 +228,9 @@
  "npm/node não encontrados no servidor": "서버에서 npm/node를 찾을 수 없습니다",
  "Tocador das estações": "스테이션 플레이어",
  "Transmissão HLS": "HLS 방송",
- "Eventos da estação": "스테이션 이벤트"
+ "Eventos da estação": "스테이션 이벤트",
+ "A instalação já foi concluída": "설치가 이미 완료되었습니다",
+ "A senha precisa ter ao menos 8 caracteres": "비밀번호는 8자 이상이어야 합니다",
+ "E-mail inválido": "유효하지 않은 이메일입니다",
+ "Informe o nome da rádio": "스테이션 이름을 입력하세요"
 }

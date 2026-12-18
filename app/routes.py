@@ -594,6 +594,62 @@ def _slug_short_name(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", text.lower())
 
 
+
+def _needs_setup() -> bool:
+    conn = get_conn()
+    try:
+        return conn.execute(
+            "SELECT COUNT(*) c FROM users").fetchone()["c"] == 0
+    finally:
+        conn.close()
+
+
+@router.get("/api/setup/status")
+def setup_status():
+    """Instalação nova (sem nenhum usuário) pede a tela de setup,
+    igual ao AzuraCast oficial."""
+    return {"needs_setup": _needs_setup()}
+
+
+@router.post("/api/setup")
+def setup_first_run(payload: dict):
+    """Primeiro acesso: cria a conta de administrador (e-mail e senha
+    escolhidos pela pessoa) e a primeira rádio, como no oficial.
+    Só funciona enquanto não existe nenhum usuário."""
+    if not _needs_setup():
+        raise HTTPException(409, "A instalação já foi concluída")
+    email = (payload.get("email") or "").strip()
+    password = payload.get("password") or ""
+    name = (payload.get("name") or "").strip() or "Administrador"
+    station_name = (payload.get("station_name") or "").strip()
+    if "@" not in email or "." not in email.split("@")[-1]:
+        raise HTTPException(400, "E-mail inválido")
+    if len(password) < 8:
+        raise HTTPException(400, "A senha precisa ter ao menos 8 caracteres")
+    if not station_name:
+        raise HTTPException(400, "Informe o nome da rádio")
+    conn = get_conn()
+    cur = conn.execute(
+        "INSERT INTO users (email, password_hash, name, is_admin)"
+        " VALUES (?,?,?,1)",
+        (email, hash_password(password), name))
+    user_id = cur.lastrowid
+    conn.execute(
+        "INSERT OR IGNORE INTO roles (name, permissions)"
+        " VALUES ('Administrador', '[]')")
+    conn.commit()
+    conn.close()
+    admin = {"id": user_id, "email": email, "name": name, "is_admin": 1}
+    station = create_station({
+        "name": station_name,
+        "description": (payload.get("station_description") or "").strip(),
+        "timezone": payload.get("timezone") or "America/Sao_Paulo",
+    }, admin)
+    return {"status": "ok", "email": email,
+            "station": {"id": station["id"], "name": station["name"],
+                        "short_name": station["short_name"]}}
+
+
 @router.post("/api/stations")
 def create_station(payload: dict, user: dict = Depends(require_admin)):
     name = (payload.get("name") or "").strip()

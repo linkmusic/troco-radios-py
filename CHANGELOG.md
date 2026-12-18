@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.148 — tela de instalação igual ao oficial
+
+- Primeiro acesso abre `/setup`: a pessoa escolhe e-mail e senha
+  de administrador e já cria a primeira rádio, como no AzuraCast
+  oficial. Sem conta nem senha padrão; o instalador não gera mais
+  senha. (`TROCO_ADMIN_EMAIL`/`TROCO_ADMIN_PASSWORD` continuam
+  valendo para instalação automatizada.)
+- Textos da tela de instalação nos 20 idiomas.
+
 ## 2.0.147 — 100% das mensagens traduzidas
 
 - Todas as 230 mensagens conhecidas da API (erros, pop-ups e

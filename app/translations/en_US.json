@@ -228,5 +228,9 @@
  "npm/node não encontrados no servidor": "npm/node not found on the server",
  "Tocador das estações": "Station player",
  "Transmissão HLS": "HLS broadcast",
- "Eventos da estação": "Station events"
+ "Eventos da estação": "Station events",
+ "A instalação já foi concluída": "Setup has already been completed",
+ "E-mail inválido": "Invalid email",
+ "A senha precisa ter ao menos 8 caracteres": "Password must be at least 8 characters",
+ "Informe o nome da rádio": "Enter the station name"
 }

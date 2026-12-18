@@ -28,9 +28,10 @@ curl -fsSL https://raw.githubusercontent.com/linkmusic/troco-radios-py/main/inst
 ```
 
 The installer creates a `troco-radios` service user, installs to
-`/opt/troco-radios-py`, generates a strong initial password, starts
-the `troco-radios` systemd service and prints the URL and login
-**once**. Change the password on first sign-in.
+`/opt/troco-radios-py` and starts the systemd service. On first
+access in the browser, like the official AzuraCast, the setup
+screen opens: you choose your administrator **email and password**
+and create your **first station**. There is no default account.
 
 It runs comfortably on a **1 CPU / 300 MB RAM VPS** for one station
 (measured at ~174 MB, ~250 MB peak, 15–30% of one core); use
@@ -68,8 +69,9 @@ python3 main.py
 ```
 
 Open <http://localhost:8000>. Without `TROCO_ADMIN_PASSWORD`, the
-first run creates `admin@localhost` with a random password printed
-once to the log. There is no known default password.
+first access opens the setup screen (`/setup`), like the official
+AzuraCast: you choose the administrator email/password and create
+the first station.
 
 Data lives in `data/` (SQLite database, media, backups, recordings).
 Never commit `data/`, `.env` or backups. See
