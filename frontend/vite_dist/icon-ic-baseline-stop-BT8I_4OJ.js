@@ -1,0 +1,1 @@
+import{Pn as e,cn as t,dn as n,er as r}from"./layout-im8P6c3j.js";var i={viewBox:`0 0 24 24`,class:`icon`,fill:`currentColor`,focusable:`false`,"aria-hidden":`true`,width:`1.2em`,height:`1.2em`};function a(r,a){return e(),n(`svg`,i,[...a[0]||=[t(`path`,{fill:`currentColor`,d:`M6 6h12v12H6z`},null,-1)]])}var o=r({name:`ic-baseline-stop`,render:a});export{o as t};
