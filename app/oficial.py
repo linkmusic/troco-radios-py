@@ -240,12 +240,12 @@ def _setup_html(locale: str) -> str:
         + (" selected" if code == locale else "")
         + f'>{label}</option>'
         for code, label in SUPPORTED_LOCALES.items())
-    from timeutil import official_timezones
-    timezones = official_timezones()
+    from timeutil import official_timezone_options
+    timezones = official_timezone_options()
     tz_options = "".join(f'<option value="{tz}"'
                          + (" selected" if tz == "America/Sao_Paulo" else "")
-                         + f'>{tz}</option>'
-                         for tz in timezones)
+                         + f'>{label}</option>'
+                         for tz, label in timezones.items())
     return f"""<!DOCTYPE html>
 <html lang="{html_lang(locale)}" data-bs-theme="dark">
 <head><meta charset="utf-8">

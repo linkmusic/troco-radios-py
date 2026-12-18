@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.155 — fusos com UTC na frente
+
+- Lista de fusos no formato do oficial: "(UTC-03:00)
+  America/Sao_Paulo", "(UTC+01:00) Europe/Berlin", ordenada pelo
+  deslocamento, incluindo Etc/GMT+ e Etc/GMT-.
+
 ## 2.0.154 — login aceita JSON
 
 - POST /login aceita formulário e JSON; campo faltando volta para

@@ -314,9 +314,9 @@ def oficial_vue_users(user: dict = Depends(require_admin)):
     roles = {str(r["id"]): r["name"] for r in conn.execute(
         "SELECT id, name FROM roles ORDER BY name").fetchall()}
     conn.close()
-    from timeutil import official_timezones
+    from timeutil import official_timezone_options
     return {"roles": roles,
-            "timezones": {name: name for name in official_timezones()},
+            "timezones": official_timezone_options(),
             "locales": dict(SUPPORTED_LOCALES)}
 
 
@@ -438,8 +438,8 @@ def oficial_delete_user(user_id: int, user: dict = Depends(require_admin)):
 @router.get("/api/admin/vue/stations")
 def oficial_vue_stations(user: dict = Depends(require_admin)):
     # Lista igual à do AzuraCast oficial (só fusos canônicos).
-    from timeutil import official_timezones
-    tz = {name: name for name in official_timezones()}
+    from timeutil import official_timezone_options
+    tz = official_timezone_options()
     return {
         "formProps": {
             "timezones": tz, "countries": {},

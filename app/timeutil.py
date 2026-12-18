@@ -51,6 +51,27 @@ def official_timezones() -> list:
     return sorted(names)
 
 
+def official_timezone_options() -> dict:
+    """Opções de fuso no formato do AzuraCast oficial: rótulo com o
+    deslocamento UTC na frente — "(UTC-03:00) America/Sao_Paulo",
+    "(UTC+01:00) Europe/Berlin" — ordenado pelo deslocamento."""
+    from datetime import datetime, timezone as _tz
+    now = datetime.now(_tz.utc)
+    rows = []
+    for name in official_timezones():
+        try:
+            offset = now.astimezone(ZoneInfo(name)).utcoffset()
+            seconds = int(offset.total_seconds()) if offset else 0
+        except Exception:
+            seconds = 0
+        sign = "+" if seconds >= 0 else "-"
+        hours, minutes = divmod(abs(seconds) // 60, 60)
+        label = f"(UTC{sign}{hours:02d}:{minutes:02d}) {name}"
+        rows.append((seconds, name, label))
+    rows.sort()
+    return {name: label for _, name, label in rows}
+
+
 def valid_timezone(name) -> bool:
     """True se o nome é um fuso IANA válido (ex.: America/Sao_Paulo)."""
     if not name or not isinstance(name, str):
