@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.4 — ouvir episódio migrado e item remoto da fila
+
+- Episódio de podcast migrado (caminho gravado de outra máquina)
+  volta a tocar/baixar no painel e na página pública: o arquivo é
+  resolvido pelo nome na pasta de podcasts da estação, igual às
+  mídias migradas. Arte do episódio idem.
+- Fila da playlist: item de URL remota (sem media_id) não gera
+  mais link de ouvir quebrado (/api/media/None/play); o play é a
+  própria URL remota.
+
 ## 2.1.1 — bloco sequencial inteiro e fim da varredura
 
 - Bloco sequencial de mídia (merge ou loop_once agendado, ex.:

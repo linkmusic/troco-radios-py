@@ -1396,6 +1396,24 @@ def _public_podcast(st: dict, row: dict, conn) -> dict:
     }
 
 
+def _resolve_episode_file(st: dict, podcast_id: int, stored):
+    """Arquivo do episódio mesmo com path de outra máquina (migrado):
+    procura pelo nome na pasta de podcasts da estação."""
+    if not stored:
+        return None
+    p = Path(stored)
+    if p.exists():
+        return p
+    base = BASE / "data" / "stations" / st["short_name"] / "podcasts"
+    cand = base / str(podcast_id) / p.name
+    if cand.exists():
+        return cand
+    if base.exists():
+        for cand in base.glob(f"*/{p.name}"):
+            return cand
+    return None
+
+
 def _public_episode(st: dict, podcast_id: int, r: dict) -> dict:
     has_media = bool(r.get("media_path"))
     base = (f"/api/station/{st['id']}/public/podcast/{podcast_id}"
@@ -1528,9 +1546,10 @@ def public_episode_art(station_id: str, podcast_id: int, episode_id: int,
     st = _station_by_id_or_short(station_id)
     _check_public_api(st)
     row = _published_episode(st, podcast_id, episode_id)
-    if not row.get("art_path") or not Path(row["art_path"]).exists():
+    path = _resolve_episode_file(st, podcast_id, row.get("art_path"))
+    if path is None:
         raise HTTPException(404, "Episódio sem arte")
-    return FileResponse(row["art_path"],
+    return FileResponse(path,
                         headers={"Cache-Control": "public, max-age=86400"})
 
 
@@ -1541,13 +1560,13 @@ def public_episode_download(station_id: str, podcast_id: int,
     st = _station_by_id_or_short(station_id)
     _check_public_api(st)
     row = _published_episode(st, podcast_id, episode_id)
-    if not row.get("media_path") or not Path(row["media_path"]).exists():
+    path = _resolve_episode_file(st, podcast_id, row.get("media_path"))
+    if path is None:
         raise HTTPException(404, "Episódio não encontrado")
     import mimetypes
     return FileResponse(
-        row["media_path"],
-        media_type=mimetypes.guess_type(row["media_path"])[0]
-        or "audio/mpeg",
+        path,
+        media_type=mimetypes.guess_type(str(path))[0] or "audio/mpeg",
         filename=row.get("media_filename") or "episodio.mp3")
 
 
@@ -1557,11 +1576,11 @@ def public_episode_play(station_id: str, podcast_id: int, episode_id: int):
     st = _station_by_id_or_short(station_id)
     _check_public_api(st)
     row = _published_episode(st, podcast_id, episode_id)
-    if not row.get("media_path") or not Path(row["media_path"]).exists():
+    path = _resolve_episode_file(st, podcast_id, row.get("media_path"))
+    if path is None:
         raise HTTPException(404, "Episódio não encontrado")
     import mimetypes
     return FileResponse(
-        row["media_path"],
-        media_type=mimetypes.guess_type(row["media_path"])[0]
-        or "audio/mpeg",
+        path,
+        media_type=mimetypes.guess_type(str(path))[0] or "audio/mpeg",
         content_disposition_type="inline")

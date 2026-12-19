@@ -1783,7 +1783,7 @@ def oficial_playlist_queue(station_id: int, playlist_id: int,
     _row_in_station("playlists", playlist_id, station_id, "Lista")
     conn = get_conn()
     rows = conn.execute(
-        "SELECT q.media_id AS id, q.title, q.artist, q.album"
+        "SELECT q.media_id AS id, q.title, q.artist, q.album, q.custom_uri"
         " FROM station_queue q"
         " WHERE q.playlist_id=? AND q.is_played=0 ORDER BY q.position",
         (playlist_id,)).fetchall()
@@ -1791,7 +1791,10 @@ def oficial_playlist_queue(station_id: int, playlist_id: int,
     return [{"id": r["id"], "media": {
         "id": r["id"], "title": r["title"], "artist": r["artist"],
         "album": r["album"] or "",
-        "links": {"play": f"/api/media/{r['id']}/play"},
+        # Item de URL remota não tem media_id: o play é a própria URL
+        # (antes saía /api/media/None/play e o botão não tocava).
+        "links": {"play": (f"/api/media/{r['id']}/play" if r["id"]
+                           else (r["custom_uri"] or ""))},
     }, "title": r["title"], "artist": r["artist"]} for r in rows]
 
 
@@ -4419,6 +4422,34 @@ def oficial_delete_podcast_art(station_id: int, podcast_id: int,
 
 # --- Episódios ---
 
+def _resolve_episode_file(station: dict, podcast_id: int, stored):
+    """Arquivo do episódio mesmo com path gravado de outra máquina.
+
+    Episódio migrado guarda o caminho absoluto do servidor antigo;
+    o arquivo está na pasta de podcasts desta estação com o mesmo
+    nome. Sem resolver, has_media vinha True mas ouvir/baixar dava
+    404 — mesma classe do bug das mídias migradas (2.1.2).
+    """
+    if not stored:
+        return None
+    p = Path(stored)
+    if p.exists():
+        return p
+    base = (BASE / "data" / "stations" / station["short_name"]
+            / "podcasts")
+    cand = base / str(podcast_id) / p.name
+    if cand.exists():
+        return cand
+    if base.exists():
+        for cand in base.glob(f"*/{p.name}"):
+            return cand
+    media_base = media_dir(station["short_name"])
+    if media_base.exists():
+        for cand in media_base.rglob(p.name):
+            return cand
+    return None
+
+
 def _episode_mapped(station_id: int, podcast_id: int, r: dict) -> dict:
     has_media = bool(r.get("media_path"))
     return {
@@ -4759,12 +4790,13 @@ async def oficial_upload_episode_media(
 def oficial_get_episode_media(station_id: int, podcast_id: int,
                               episode_id: int,
                               user: dict = Depends(require_station_view)):
-    _station_or_404(station_id)
+    station = _station_or_404(station_id)
     _row_in_station("podcasts", podcast_id, station_id, "Podcast")
     row = _episode_row_or_404(podcast_id, episode_id)
-    if not row.get("media_path") or not Path(row["media_path"]).exists():
+    path = _resolve_episode_file(station, podcast_id, row.get("media_path"))
+    if path is None:
         raise HTTPException(404, "Episódio sem mídia")
-    return FileResponse(row["media_path"],
+    return FileResponse(path,
                         filename=row.get("media_filename") or "episodio.mp3")
 
 
@@ -4774,13 +4806,13 @@ def oficial_play_episode_media(station_id: int, podcast_id: int,
                                user: dict = Depends(require_station_view)):
     """Ouvir o episódio no painel: inline com Range (o /media é
     download e o botão de ouvir não tocava)."""
-    _station_or_404(station_id)
+    station = _station_or_404(station_id)
     _row_in_station("podcasts", podcast_id, station_id, "Podcast")
     row = _episode_row_or_404(podcast_id, episode_id)
-    if not row.get("media_path") or not Path(row["media_path"]).exists():
+    path = _resolve_episode_file(station, podcast_id, row.get("media_path"))
+    if path is None:
         raise HTTPException(404, "Episódio sem mídia")
-    return FileResponse(row["media_path"],
-                        content_disposition_type="inline")
+    return FileResponse(path, content_disposition_type="inline")
 
 
 @router.delete("/api/station/{station_id}/podcast/{podcast_id}/episode/{episode_id}/media")
@@ -4818,12 +4850,13 @@ async def oficial_upload_episode_art(
 
 @router.get("/api/station/{station_id}/podcast/{podcast_id}/episode/{episode_id}/art")
 def oficial_get_episode_art(station_id: int, podcast_id: int, episode_id: int):
-    _station_or_404(station_id)
+    station = _station_or_404(station_id)
     _row_in_station("podcasts", podcast_id, station_id, "Podcast")
     row = _episode_row_or_404(podcast_id, episode_id)
-    if not row.get("art_path") or not Path(row["art_path"]).exists():
+    path = _resolve_episode_file(station, podcast_id, row.get("art_path"))
+    if path is None:
         raise HTTPException(404, "Episódio sem arte")
-    return FileResponse(row["art_path"],
+    return FileResponse(path,
                         headers={"Cache-Control": "no-cache"})
 
 
