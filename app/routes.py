@@ -7120,12 +7120,21 @@ _WEB_UPDATE_LOCK = threading.Lock()
 
 
 def _do_web_update():
-    """Baixa a main do GitHub, troca o código preservando data/.env/
-    .venv, instala dependências e reinicia o próprio processo."""
+    """Baixa do GitHub o canal escolhido (release publicada ou versão
+    atual da main), troca o código preservando data/.env/.venv,
+    instala dependências e reinicia o próprio processo."""
     import io, os, shutil, subprocess, sys, tarfile, tempfile, time
     base = Path(__file__).parent.parent
+    channel = str(get_settings().get("release_channel")
+                  or "stable").strip().lower()
     url = ("https://github.com/linkmusic/troco-radios-py/archive/"
            "refs/heads/main.tar.gz")
+    if channel == "stable":
+        info = _admin_updates_info()
+        tag = info.get("release_version")
+        if tag:
+            url = ("https://github.com/linkmusic/troco-radios-py/"
+                   f"archive/refs/tags/{tag}.tar.gz")
     req = urllib.request.Request(url, headers={"User-Agent": "Troco-Radios"})
     with urllib.request.urlopen(req, timeout=120) as resp:
         blob = resp.read()

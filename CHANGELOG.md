@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.167 — atualização baixa do canal escolhido
+
+- "Atualizar via Web" baixa a release publicada se a escolha for
+  release, ou a versão atual da main se a escolha for a atual
+  (antes baixava sempre a main, ignorando a escolha).
+
 ## 2.0.166 — você escolhe: release ou versão atual
 
 - A verificação de atualização consulta o GitHub e compara as
