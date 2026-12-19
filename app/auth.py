@@ -325,12 +325,17 @@ def get_user_by_token(token: str):
 
 
 def get_current_user(authorization: str = Header(default=""),
-                     azura_token: str = Cookie(default="")):
-    # O frontend oficial (Vue) não manda Authorization: ele usa cookie de
-    # sessão, como o AzuraCast original. Aceita os dois.
+                     azura_token: str = Cookie(default=""),
+                     x_api_key: str = Header(default="",
+                                             alias="X-API-Key")):
+    # O frontend oficial (Vue) usa cookie de sessão; a API oficial usa
+    # o cabeçalho X-API-Key com a chave gerada no painel. Aceita os
+    # três (antes X-API-Key era ignorado e a chave "não funcionava").
     token = ""
     if authorization.startswith("Bearer "):
         token = authorization[7:]
+    elif x_api_key:
+        token = x_api_key.strip()
     elif azura_token:
         token = azura_token
     if not token:
@@ -342,8 +347,10 @@ def get_current_user(authorization: str = Header(default=""),
 
 
 def require_admin(authorization: str = Header(default=""),
-                  azura_token: str = Cookie(default="")):
-    current = get_current_user(authorization, azura_token)
+                  azura_token: str = Cookie(default=""),
+                  x_api_key: str = Header(default="",
+                                          alias="X-API-Key")):
+    current = get_current_user(authorization, azura_token, x_api_key)
     if not current.get("is_admin"):
         raise HTTPException(403, "Acesso restrito ao administrador")
     return current

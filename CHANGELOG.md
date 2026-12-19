@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.165 — chave de API funciona (X-API-Key)
+
+- A autenticação agora aceita o cabeçalho X-API-Key, como a API do
+  AzuraCast oficial: a chave gerada no painel era ignorada e só
+  Bearer/cookie funcionavam.
+
 ## 2.0.164 — metadados ICY no stream (player)
 
 - O stream agora manda metadado ICY (StreamTitle artista - música)
