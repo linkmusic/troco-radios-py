@@ -1302,9 +1302,27 @@ def _triggered_due_score(conn, station_id: int, playlist,
         if since_songs is None:
             since_songs, _ = _songs_since_playlist(
                 conn, station_id, playlist["id"])
-        if since_songs >= trig:
-            return since_songs / trig
-        return None
+        if since_songs < trig:
+            return None
+        # Anti-loop (Troço FM 2026-12-19 12:02): a música da fila
+        # contava no contador mesmo sem tocar (falha/arquivo
+        # ausente na cabeça da fila, espreitada sem consumir) e a
+        # vinheta ficava devida para sempre, repetindo a cada ~5 s
+        # sem a música nunca entrar. Se a última execução desta
+        # acionada foi ela mesma, nenhuma música regular TOCOU
+        # desde então e não há ocorrência dela na fila, ela não
+        # está devida de novo: primeiro uma música de verdade.
+        last = conn.execute(
+            "SELECT playlist_id FROM play_history WHERE station_id=?"
+            " ORDER BY id DESC LIMIT 1", (station_id,)).fetchone()
+        if last and last["playlist_id"] == playlist["id"]:
+            queued = conn.execute(
+                "SELECT 1 FROM station_queue WHERE station_id=?"
+                " AND is_played=0 AND playlist_id=? LIMIT 1",
+                (station_id, playlist["id"])).fetchone()
+            if not queued:
+                return None
+        return since_songs / trig
     if last_occ_utc == "__unset__":
         last_occ_utc = _last_occurrence_utc(
             conn, station_id, playlist["id"], items, est_starts)
@@ -1805,7 +1823,8 @@ def _due_jingle(conn, station_id: int, exclude_ids=None):
             " ORDER BY pm.position, m.id",
             (chosen["id"],),
         ).fetchall()
-        songs = [dict(x) for x in songs]
+        songs = [dict(x) for x in songs
+                 if not _is_failed(station_id, x["id"])]
         if not songs:
             continue
         pool = songs
@@ -2002,8 +2021,11 @@ def pick_next_song(station_id: int, now: datetime = None, consume: bool = False,
                 continue
             if item.get("media_id") and _is_failed(station_id,
                                                    item["media_id"]):
-                if consume:
-                    _mark_queue_played(conn, item["id"], now_utc_dt)
+                # Marca mesmo na espreitada (consume=False): item
+                # morto na cabeça da fila nunca vai tocar; pulá-lo
+                # sem marcar fazia a próxima ser sempre vinheta
+                # devida pelo contador da fila (loop de vinheta).
+                _mark_queue_played(conn, item["id"], now_utc_dt)
                 continue
             media = None
             if item.get("media_id"):
@@ -2012,8 +2034,7 @@ def pick_next_song(station_id: int, now: datetime = None, consume: bool = False,
                 ).fetchone()
             resolved = resolve_media_path(dict(media), conn) if media else None
             if not media or resolved is None:
-                if consume:
-                    _mark_queue_played(conn, item["id"], now_utc_dt)
+                _mark_queue_played(conn, item["id"], now_utc_dt)
                 continue
             if consume:
                 _mark_queue_played(conn, item["id"], now_utc_dt)
