@@ -6307,9 +6307,11 @@ def public_station(short: str):
         "SELECT p.id, p.title, p.description, p.link, p.language, p.author,"
         " p.explicit, p.category,"
         " (SELECT COUNT(*) FROM podcast_episodes"
-        " WHERE podcast_id=p.id AND publish_at<=datetime('now')) AS episodes"
+        " WHERE podcast_id=p.id"
+        " AND replace(publish_at,'T',' ')<=?) AS episodes"
         " FROM podcasts p WHERE p.station_id=? AND p.is_enabled=1 ORDER BY p.title",
-        (station["id"],)).fetchall()
+        (__import__("timeutil").now_local(station["id"]).strftime(
+            "%Y-%m-%d %H:%M:%S"), station["id"])).fetchall()
     listeners = conn.execute(
         "SELECT COUNT(*) c FROM listeners WHERE station_id=?"
         " AND disconnected_at IS NULL", (station["id"],)).fetchone()["c"]
@@ -8264,7 +8266,8 @@ def public_podcasts(short: str):
         " explicit, category FROM podcasts"
         " WHERE station_id=? AND is_enabled=1 ORDER BY title",
         (station["id"],)).fetchall()
-    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    from timeutil import now_local as _nl
+    now = _nl(station["id"]).strftime("%Y-%m-%d %H:%M:%S")
     out = []
     for p in rows:
         p = dict(p)
@@ -8292,7 +8295,8 @@ def download_episode(short: str, podcast_id: int, episode_id: int):
             " WHERE e.id=? AND e.podcast_id=? AND p.station_id=?"
             " AND p.is_enabled=1 AND replace(e.publish_at,'T',' ')<=?",
             (episode_id, podcast_id, station["id"],
-             datetime.now().strftime("%Y-%m-%d %H:%M:%S"))).fetchone()
+             __import__("timeutil").now_local(station["id"]).strftime(
+                 "%Y-%m-%d %H:%M:%S"))).fetchone()
     conn.close()
     if not row or not row["media_path"] or not Path(row["media_path"]).exists():
         raise HTTPException(404, "Episódio não encontrado")
@@ -8351,7 +8355,8 @@ def podcast_feed(short: str, podcast_id: int, request: Request):
         # ar com os episódios, só o download bloqueava).
         conn.close()
         raise HTTPException(404, "Podcast não encontrado")
-    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    from timeutil import now_local as _nl
+    now = _nl(station["id"]).strftime("%Y-%m-%d %H:%M:%S")
     eps = conn.execute(
         "SELECT * FROM podcast_episodes WHERE podcast_id=?"
         " AND replace(publish_at,'T',' ')<=?"

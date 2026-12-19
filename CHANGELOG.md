@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.163 — podcasts: episódios da playlist e fuso de publicação
+
+- Podcast com fonte playlist + publicação automática agora gera os
+  episódios a partir das mídias da playlist (antes mostrava zero
+  episódios para sempre), sem duplicar e sem apagar a mídia da
+  estação ao excluir o episódio automático.
+- Data de publicação comparada na hora local da estação (antes era
+  UTC do servidor: episódio recém-publicado sumia e futuro podia
+  aparecer antes da hora) no feed, na página pública e nos downloads.
+- Link público do podcast corrigido (/podcast/, não /podcasts/).
+
 ## 2.0.162 — rede de verdade + atualização automática
 
 - Interfaces de Rede mostram a velocidade real (bytes/s entre

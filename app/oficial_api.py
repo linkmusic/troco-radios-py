@@ -4100,7 +4100,7 @@ def _azura_podcast(station: dict, row: dict, conn) -> dict:
                 f"/api/station/{station['id']}/podcast/{row['id']}/episodes/art"),
             "episode_new_media": (
                 f"/api/station/{station['id']}/podcast/{row['id']}/episodes/media"),
-            "public": f"/public/{station['short_name']}/podcasts/{row['id']}",
+            "public": f"/public/{station['short_name']}/podcast/{row['id']}",
         },
     }
 
@@ -4171,10 +4171,58 @@ def _attach_uploaded_file(station: dict, uploaded, dest_dir: Path,
     return dest
 
 
+
+def _sync_playlist_podcast(station: dict, podcast_id: int):
+    """Podcast com fonte playlist + publicação automática: cada mídia da
+    playlist vira episódio (igual ao oficial). Sem isso, criar o podcast
+    ligado à playlist mostrava zero episódios para sempre."""
+    conn = get_conn()
+    try:
+        pod = conn.execute("SELECT * FROM podcasts WHERE id=?",
+                           (podcast_id,)).fetchone()
+        if (not pod or pod["source"] != "playlist"
+                or not pod["playlist_id"]
+                or not pod["playlist_auto_publish"]):
+            return
+        have = {r[0] for r in conn.execute(
+            "SELECT playlist_media_id FROM podcast_episodes"
+            " WHERE podcast_id=? AND playlist_media_id IS NOT NULL",
+            (podcast_id,))}
+        rows = conn.execute(
+            "SELECT m.* FROM playlist_media pm JOIN media m"
+            " ON m.id=pm.media_id WHERE pm.playlist_id=?"
+            " ORDER BY pm.position, m.id", (pod["playlist_id"],)).fetchall()
+        from autodj import resolve_media_path
+        for m in rows:
+            if m["id"] in have:
+                continue
+            src = resolve_media_path(dict(m))
+            title = (m["title"] or Path(m["filename"]).stem).strip()
+            if m["artist"]:
+                title = f"{m['artist']} - {title}"
+            conn.execute(
+                "INSERT INTO podcast_episodes (podcast_id, title,"
+                " description, publish_at, media_path, media_filename,"
+                " duration, playlist_media_id) VALUES (?,?,?,?,?,?,?,?)",
+                (podcast_id, title, "",
+                 datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                 str(src) if src else "", Path(m["filename"]).name,
+                 m["duration"] or 0, m["id"]))
+        conn.commit()
+    finally:
+        conn.close()
+
 @router.get("/api/station/{station_id}/podcasts")
 def oficial_list_podcasts(station_id: int, request: Request,
                           user: dict = Depends(require_station_view)):
     station = _station_or_404(station_id)
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT * FROM podcasts WHERE station_id=? ORDER BY title",
+        (station_id,)).fetchall()
+    conn.close()
+    for r in rows:
+        _sync_playlist_podcast(station, r["id"])
     conn = get_conn()
     rows = conn.execute(
         "SELECT * FROM podcasts WHERE station_id=? ORDER BY title",
@@ -4383,11 +4431,12 @@ def _episode_mapped(station_id: int, podcast_id: int, r: dict) -> dict:
 @router.get("/api/station/{station_id}/podcast/{podcast_id}/episodes")
 def oficial_list_episodes(station_id: int, podcast_id: int, request: Request,
                           user: dict = Depends(require_station_view)):
-    _station_or_404(station_id)
+    station = _station_or_404(station_id)
     _row_in_station("podcasts", podcast_id, station_id, "Podcast")
+    _sync_playlist_podcast(station, podcast_id)
     conn = get_conn()
     rows = conn.execute(
-        "SELECT * FROM podcast_episodes WHERE podcast_id=? ORDER BY publish_at DESC",
+        "SELECT * FROM podcast_episodes WHERE podcast_id=? ORDER BY publish_at DESC, id DESC",
         (podcast_id,)).fetchall()
     mapped = [_episode_mapped(station_id, podcast_id, dict(r)) for r in rows]
     conn.close()
@@ -4600,7 +4649,13 @@ def oficial_delete_episode(station_id: int, podcast_id: int, episode_id: int,
     conn.execute("DELETE FROM podcast_episodes WHERE id=?", (episode_id,))
     conn.commit()
     conn.close()
-    for raw in (row["media_path"], row["art_path"] if "art_path" in row.keys() else ""):
+    # Episódio automático de playlist aponta p/ a mídia da estação:
+    # apagar o episódio NÃO apaga o arquivo da playlist.
+    raws = [row["art_path"] if "art_path" in row.keys() else ""]
+    if not (("playlist_media_id" in row.keys())
+            and row["playlist_media_id"]):
+        raws.append(row["media_path"])
+    for raw in raws:
         if raw:
             Path(raw).unlink(missing_ok=True)
     return {"status": "deleted"}

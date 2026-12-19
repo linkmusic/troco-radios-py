@@ -733,6 +733,7 @@ _PODCAST_COLUMNS = {
 
 _EPISODE_COLUMNS = {
     "art_path": "TEXT DEFAULT ''",
+    "playlist_media_id": "INTEGER",
 }
 
 

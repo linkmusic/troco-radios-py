@@ -47,6 +47,7 @@ from fastapi.responses import (FileResponse, HTMLResponse,
 from database import (client_ip_from_request, get_conn, get_settings,
                       resolve_base_url, setting_bool)
 from i18n import html_lang, locale_globals, resolve_locale, translate
+from timeutil import now_local
 
 router = APIRouter()
 
@@ -1353,11 +1354,17 @@ def nowplaying_art(short: str, timestamp: str = ""):
 
 # ---------- Podcasts públicos ----------
 
+def _publish_now(st: dict) -> str:
+    # publish_at é hora local da estação; comparar com UTC do servidor
+    # escondia episódio recém-publicado (ou soltava futuro antes da hora).
+    return now_local(st["id"]).strftime("%Y-%m-%d %H:%M:%S")
+
+
 def _public_podcast(st: dict, row: dict, conn) -> dict:
     n_eps = conn.execute(
         "SELECT COUNT(*) c FROM podcast_episodes WHERE podcast_id=?"
-        " AND (publish_at IS NULL OR publish_at<=datetime('now'))",
-        (row["id"],)).fetchone()["c"]
+        " AND (publish_at IS NULL OR replace(publish_at,'T',' ')<=?)",
+        (row["id"], _publish_now(st))).fetchone()["c"]
     cats = [c.strip() for c in str(row.get("category") or "").split(",")
             if c.strip()]
     return {
@@ -1478,8 +1485,9 @@ def public_episodes_list(station_id: str, podcast_id: int,
     conn = get_conn()
     rows = conn.execute(
         "SELECT * FROM podcast_episodes WHERE podcast_id=?"
-        " AND (publish_at IS NULL OR publish_at<=datetime('now'))"
-        " ORDER BY publish_at DESC, id DESC", (podcast_id,)).fetchall()
+        " AND (publish_at IS NULL OR replace(publish_at,'T',' ')<=?)"
+        " ORDER BY publish_at DESC, id DESC",
+        (podcast_id, _publish_now(st))).fetchall()
     conn.close()
     items = [_public_episode(st, podcast_id, dict(r)) for r in rows]
     per_page, page, search, _sort, _order = _page_params(request)
@@ -1496,8 +1504,8 @@ def _published_episode(st: dict, podcast_id: int, episode_id: int) -> dict:
     conn = get_conn()
     row = conn.execute(
         "SELECT * FROM podcast_episodes WHERE id=? AND podcast_id=?"
-        " AND (publish_at IS NULL OR publish_at<=datetime('now'))",
-        (episode_id, podcast_id)).fetchone()
+        " AND (publish_at IS NULL OR replace(publish_at,'T',' ')<=?)",
+        (episode_id, podcast_id, _publish_now(st))).fetchone()
     conn.close()
     if not row:
         raise HTTPException(404, "Episódio não encontrado")
