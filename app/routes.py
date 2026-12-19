@@ -2035,11 +2035,26 @@ def _azura_nowplaying(st, request=None):
     now = _t.monotonic()
     with _NP_LOCK:
         hit = _NP_CACHE.get(key)
+    def _fresh(data):
+        # elapsed/remaining recalculados na hora de servir: o
+        # payload em cache congelava o relógio da música e o
+        # player ficava ~10 s atrás do áudio/metadado ao vivo.
+        try:
+            import copy as _copy
+            data = _copy.deepcopy(data)
+            np_ = data.get("now_playing") or {}
+            played = np_.get("played_at") or 0
+            dur = np_.get("duration") or 0
+            if played and dur:
+                el = max(0, int(_t.time()) - int(played))
+                np_["elapsed"] = min(el, dur)
+                np_["remaining"] = max(0, dur - el)
+        except Exception:
+            pass
+        return data
     if hit and now - hit[0] < 3.0:
-        # cache oficial: "hit" quando veio do cache (antes sempre
-        # "database", mesmo servindo do cache de 3s).
-        return {**hit[1], "cache": "hit"}
-    if hit and now - hit[0] < 60.0:
+        return {**_fresh(hit[1]), "cache": "hit"}
+    if hit and now - hit[0] < 15.0:
         with _NP_LOCK:
             _start = key not in _NP_REFRESHING
             if _start:
@@ -2068,7 +2083,7 @@ def _azura_nowplaying(st, request=None):
                         _NP_REFRESHING.discard(key)
             threading.Thread(target=_refresh, daemon=True,
                              name="nowplaying-refresh").start()
-        return {**hit[1], "cache": "hit"}
+        return {**_fresh(hit[1]), "cache": "hit"}
     data = _azura_nowplaying_uncached(st, request, base_url=base)
     with _NP_LOCK:
         _NP_CACHE[key] = (now, data)

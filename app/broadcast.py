@@ -203,7 +203,7 @@ class Broadcaster:
         # notificação do celular fechava/abria a cada transição. Agora o
         # normalizador é alimentado por thread própria e, se a fila
         # encher, o pedaço é descartado.
-        self._norm_q: "queue.Queue[bytes]" = queue.Queue(maxsize=120)
+        self._norm_q: "queue.Queue[bytes]" = queue.Queue(maxsize=40)
         self._norm_proc = None
         self._norm_writer_started = False
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -279,7 +279,7 @@ class Broadcaster:
         def _reader():
             try:
                 while True:
-                    data = proc.stdout.read1(8192)
+                    data = proc.stdout.read1(2048)
                     if not data:
                         break
                     # Saída contínua do normalizador: alimenta os
@@ -471,7 +471,7 @@ class Broadcaster:
             pass
 
     def subscribe(self) -> "queue.Queue[bytes]":
-        q: queue.Queue[bytes] = queue.Queue(maxsize=240)
+        q: queue.Queue[bytes] = queue.Queue(maxsize=60)
         with self._emit_lock:
             self.subscribers.add(q)
             # Começa do pedaço mais recente (borda ao vivo), alinhado no
@@ -480,13 +480,13 @@ class Broadcaster:
             # rápido (sem alinhar, os primeiros ~300 bytes são resto de
             # frame e o navegador demora vários segundos para tocar).
             # MP3 e AAC (ADTS) usam sync 0xFF; OGG/Opus usam "OggS".
-            # Rajada inicial de ~2 s de áudio, proporcional ao
+            # Rajada inicial de ~1 s de áudio, proporcional ao
             # bitrate do mount, por BYTES (não por nº de pedaços).
             # Com 8 s o player ficava ~10 s atrás do painel/metadado
             # (Antônio, 2026-12-19: "no Azura normal não tem esse
-            # delay"); 2 s enche o buffer do navegador e o ouvinte
+            # delay"); 1 s enche o buffer do navegador e o ouvinte
             # entra praticamente na borda ao vivo.
-            burst_bytes = int(2 * (self.bitrate or 128) * 1000 / 8)
+            burst_bytes = int(1 * (self.bitrate or 128) * 1000 / 8)
             tail = b"".join(c for _, c in list(self.chunks))[-burst_bytes:]
             start = 0
             if self.format in ("ogg", "opus"):
@@ -651,10 +651,10 @@ class MountTranscoder:
                     _transcoders.pop(key, None)
 
     def subscribe(self):
-        q: "queue.Queue[bytes]" = queue.Queue(maxsize=240)
+        q: "queue.Queue[bytes]" = queue.Queue(maxsize=60)
         with self._lock:
             self.subscribers.add(q)
-            burst_bytes = int(2 * (self.bitrate or 128) * 1000 / 8)
+            burst_bytes = int(1 * (self.bitrate or 128) * 1000 / 8)
             tail = b"".join(list(self.chunks))[-burst_bytes:]
             start = 0
             if self.format in ("ogg", "opus"):
