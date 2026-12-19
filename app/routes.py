@@ -3084,6 +3084,43 @@ def _relay_stream(url: str):
         resp.close()
 
 
+
+_ICY_METAINT = 16000
+
+
+def _icy_title(station_id: int, station_name: str) -> bytes:
+    """Bloco de metadado ICY com o título atual (artista - música)."""
+    try:
+        now = get_now_playing(station_id) or {}
+    except Exception:
+        now = {}
+    artist = (now.get("artist") or "").strip()
+    title = (now.get("title") or "").strip()
+    text = f"{artist} - {title}" if artist and title else (title or artist
+                                                           or station_name)
+    text = text.replace("'", "").replace("\n", " ")[:240]
+    payload = f"StreamTitle='{text}';".encode("utf-8", "ignore")
+    blocks = (len(payload) + 15) // 16
+    return bytes([blocks]) + payload.ljust(blocks * 16, b"\x00")
+
+
+async def _icy_wrap(gen, station: dict):
+    """Injeta metadado ICY a cada _ICY_METAINT bytes de áudio, como o
+    Icecast oficial: sem isso o player (app, VLC, portal) mostra
+    título vazio/errado mesmo com o No Ar certo no painel."""
+    sent = 0
+    async for chunk in gen:
+        view = memoryview(chunk)
+        while view:
+            room = _ICY_METAINT - sent
+            piece = bytes(view[:room])
+            yield piece
+            sent += len(piece)
+            view = view[len(piece):]
+            if sent >= _ICY_METAINT:
+                yield _icy_title(station["id"], station.get("name") or "")
+                sent = 0
+
 async def _serve_mount(request, station, mount):
     """Serve um mount da estação (usado por /listen, /stream e
     /<mount>): estação desligada 503 sem pendurar nem ligar o
@@ -3193,9 +3230,16 @@ async def _serve_mount(request, station, mount):
                     pass
                 _close_listener(station["id"], listener_id)
 
+        _gen = _relay_async()
+        _headers = {"Cache-Control": "no-cache, no-store"}
+        if request.headers.get("icy-metadata") == "1":
+            _gen = _icy_wrap(_gen, station)
+            _headers.update({"icy-metaint": str(_ICY_METAINT),
+                             "icy-name": station.get("name") or "",
+                             "icy-br": str(_bitrate or "")})
         return StreamingResponse(
-            _relay_async(), media_type=media_type_for_format(fmt or "mp3"),
-            headers={"Cache-Control": "no-cache, no-store"})
+            _gen, media_type=media_type_for_format(fmt or "mp3"),
+            headers=_headers)
     broadcaster = get_broadcaster(station["id"], station["short_name"])
     if fmt is None:
         fmt = broadcaster.format
@@ -3211,11 +3255,16 @@ async def _serve_mount(request, station, mount):
     listener_id = _register_listener(
         station["id"], ip, ua,
         stream=f"/listen/{station['short_name']}{mount_name}")
+    _gen = _mount_audio_async(request, station, mount, broadcaster,
+                              listener_id)
+    _headers = {"Cache-Control": "no-cache, no-store"}
+    if request.headers.get("icy-metadata") == "1":
+        _gen = _icy_wrap(_gen, station)
+        _headers.update({"icy-metaint": str(_ICY_METAINT),
+                         "icy-name": station.get("name") or "",
+                         "icy-br": str(bitrate or "")})
     return StreamingResponse(
-        _mount_audio_async(request, station, mount, broadcaster,
-                           listener_id),
-        media_type=media_type_for_format(fmt),
-        headers={"Cache-Control": "no-cache, no-store"})
+        _gen, media_type=media_type_for_format(fmt), headers=_headers)
 
 
 @router.get("/listen/{short}/{mount:path}")

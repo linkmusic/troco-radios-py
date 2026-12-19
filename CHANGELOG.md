@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.164 — metadados ICY no stream (player)
+
+- O stream agora manda metadado ICY (StreamTitle artista - música)
+  a cada 16 KB para quem pede Icy-MetaData, igual ao Icecast oficial:
+  app, VLC e portais mostram o título certo em vez de vazio/errado.
+  Cabeçalhos icy-metaint, icy-name e icy-br incluídos.
+
 ## 2.0.163 — podcasts: episódios da playlist e fuso de publicação
 
 - Podcast com fonte playlist + publicação automática agora gera os
