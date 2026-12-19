@@ -227,7 +227,14 @@ class Broadcaster:
                 try:
                     q.put_nowait(chunk)
                 except queue.Full:
-                    pass
+                    # Ouvinte lento: descarta o pedaço mais velho e
+                    # fica na borda ao vivo, em vez de acumular
+                    # minutos de atraso atrás do metadado.
+                    try:
+                        q.get_nowait()
+                        q.put_nowait(chunk)
+                    except Exception:
+                        pass
 
     def _emit_hls(self, chunk: bytes):
         """Saída do normalizador: alimenta SÓ o HLS, fora do lock e via
@@ -262,6 +269,7 @@ class Broadcaster:
         try:
             proc = register_process(subprocess.Popen(
                 [ffmpeg, "-v", "error", "-threads", "1",
+                 "-fflags", "nobuffer", "-flush_packets", "1",
                  "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", "pipe:0",
                  "-vn", *af_args, *out_args, "-"],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE))
@@ -472,16 +480,13 @@ class Broadcaster:
             # rápido (sem alinhar, os primeiros ~300 bytes são resto de
             # frame e o navegador demora vários segundos para tocar).
             # MP3 e AAC (ADTS) usam sync 0xFF; OGG/Opus usam "OggS".
-            # Rajada inicial de ~8 s de áudio, proporcional ao bitrate
-            # do mount: 24 pedaços fixos eram ~12 s em MP3 128k, mas
-            # ~25 s em AAC 64k — o ouvinte começava esse tanto atrás
-            # do painel. O navegador precisa encher o buffer dele
-            # antes de tocar; ~8 s é o mesmo "burst" que o Icecast do
-            # AzuraCast real manda ao conectar, sem atraso exagerado.
-            # Rajada por BYTES (8 s de áudio), não por nº de pedaços:
-            # pedaço varia de tamanho e em AAC 64 a rajada vinha curta
-            # demais — o player demorava ~4 s para sair som.
-            burst_bytes = int(8 * (self.bitrate or 128) * 1000 / 8)
+            # Rajada inicial de ~2 s de áudio, proporcional ao
+            # bitrate do mount, por BYTES (não por nº de pedaços).
+            # Com 8 s o player ficava ~10 s atrás do painel/metadado
+            # (Antônio, 2026-12-19: "no Azura normal não tem esse
+            # delay"); 2 s enche o buffer do navegador e o ouvinte
+            # entra praticamente na borda ao vivo.
+            burst_bytes = int(2 * (self.bitrate or 128) * 1000 / 8)
             tail = b"".join(c for _, c in list(self.chunks))[-burst_bytes:]
             start = 0
             if self.format in ("ogg", "opus"):
@@ -626,7 +631,11 @@ class MountTranscoder:
                         try:
                             q.put_nowait(data)
                         except queue.Full:
-                            pass
+                            try:
+                                q.get_nowait()
+                                q.put_nowait(data)
+                            except Exception:
+                                pass
         except Exception:
             pass
         finally:
@@ -645,7 +654,7 @@ class MountTranscoder:
         q: "queue.Queue[bytes]" = queue.Queue(maxsize=240)
         with self._lock:
             self.subscribers.add(q)
-            burst_bytes = int(8 * (self.bitrate or 128) * 1000 / 8)
+            burst_bytes = int(2 * (self.bitrate or 128) * 1000 / 8)
             tail = b"".join(list(self.chunks))[-burst_bytes:]
             start = 0
             if self.format in ("ogg", "opus"):
