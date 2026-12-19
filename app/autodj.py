@@ -849,6 +849,22 @@ def mark_queue_cleared(station_id: int):
         pass
 _LAST_INTERRUPT = {}
 _SHUFFLE_CYCLE = {}
+# Mídia que não tocou (arquivo sumiu/corrompido, ffmpeg sem saída):
+# fora da rotação por 10 min. Sem isto, uma peça quebrada no início
+# de um bloco sequencial era escolhida de novo para sempre — e, com
+# o histórico registrado antes de tocar, o bloco inteiro era varrido
+# em segundos sem soar (Troço Night 2026-12-18 23h).
+_FAILED_UNTIL = {}
+
+
+def _mark_failed(station_id: int, media_id):
+    if media_id:
+        _FAILED_UNTIL[(station_id, media_id)] = time.monotonic() + 600
+
+
+def _is_failed(station_id: int, media_id) -> bool:
+    exp = _FAILED_UNTIL.get((station_id, media_id))
+    return bool(exp and exp > time.monotonic())
 
 
 def _backend_options(raw) -> dict:
@@ -861,6 +877,11 @@ def _backend_options(raw) -> dict:
         if isinstance(v, str):
             v = json.loads(v)
     except Exception:
+        # Texto puro legado ("merge", "interrupt,merge"): vale como
+        # lista de opções ligadas — antes era ignorado pelo motor e
+        # o bloco merge nunca ligava vindo da API/backup antigo.
+        if isinstance(raw, str) and raw.strip():
+            return {k.strip(): 1 for k in raw.split(",") if k.strip()}
         return {}
     if isinstance(v, list):
         return {str(k): 1 for k in v}
@@ -951,7 +972,21 @@ def apply_restart_queue_policy(station_id: int) -> int:
             " WHERE station_id=?", (station_id,)).fetchall()
         keep = {r["id"] for r in rows
                 if r["keep_queue"] or (r["play_order"] or "") == "sequential"}
+        # Regra do Antônio (2026-12-19): "redefinir fila" do
+        # agendamento só ao REINICIAR a transmissão, nunca a cada
+        # janela/programa. É aqui, no restart, que reset_queue /
+        # reset_nested valem — inclusive p/ sequencial.
+        sched_reset = {}
+        for r in conn.execute(
+                "SELECT playlist_id, MAX(reset_queue) rq,"
+                " MAX(reset_nested) rn FROM schedule WHERE station_id=?"
+                " GROUP BY playlist_id", (station_id,)).fetchall():
+            if r["rq"] or r["rn"]:
+                sched_reset[r["playlist_id"]] = bool(r["rn"])
         reset_ids = [r["id"] for r in rows if r["id"] not in keep]
+        for pid in sched_reset:
+            if pid not in reset_ids:
+                reset_ids.append(pid)
         removed = 0
         if reset_ids:
             ph = ",".join("?" * len(reset_ids))
@@ -966,6 +1001,8 @@ def apply_restart_queue_policy(station_id: int) -> int:
             for pid in reset_ids:
                 _QUEUE_RESET_AT[pid] = now
                 _SHUFFLE_CYCLE.pop(pid, None)
+                if sched_reset.get(pid):
+                    _reset_internal_queue(conn, pid, recursive=True)
         return removed
     finally:
         conn.close()
@@ -1061,7 +1098,8 @@ def _interrupt_due_uncached(station_id: int, current_playlist_id,
     now = now or now_local(station_id)
     conn = get_conn()
     rows = conn.execute(
-        "SELECT p.id, p.source, p.backend_options, s.id AS sid,"
+        "SELECT p.id, p.source, p.backend_options, p.play_order,"
+        " s.id AS sid,"
         " s.start_time, s.end_time, s.days, s.start_date, s.end_date,"
         " s.reset_queue, s.reset_nested FROM playlists p JOIN schedule s"
         " ON s.playlist_id = p.id WHERE p.station_id=? AND p.is_enabled=1",
@@ -1087,36 +1125,27 @@ def _interrupt_due_uncached(station_id: int, current_playlist_id,
             continue
         today = win_day.isoformat()
         bo = _backend_options(r["backend_options"])
-        key = (r["id"], r["sid"], today, r["start_time"])
-        if _LAST_INTERRUPT.get(station_id) == key:
+        # Bloco merge sequencial (intervalo comercial) NUNCA interrompe
+        # a música que está tocando: ele entra inteiro, na ordem, na
+        # próxima troca natural de faixa.
+        if bo.get("merge") and (r["play_order"] or "") == "sequential":
             continue
-        if r["reset_queue"]:
-            # (2) Urgente só na virada: até 3 min depois do início da
-            # janela (restart no meio da janela não corta a programação
-            # de novo). Limpa a fila e interrompe o item atual.
-            sh, sm = map(int, str(r["start_time"])[:5].split(":"))
-            start_dt = datetime.combine(
-                win_day, datetime.min.time().replace(hour=sh, minute=sm))
-            if now.tzinfo:
-                start_dt = start_dt.replace(tzinfo=now.tzinfo)
-            if not (start_dt <= now <= start_dt + timedelta(minutes=3)):
-                continue
-            conn.execute(
-                "DELETE FROM station_queue WHERE station_id=?",
-                (station_id,))
-            # reset_queue_recursive (oficial): além da entrada urgente,
-            # a ordem interna dos membros aninhados recomeça; sem ele,
-            # só a da própria playlist/grupo.
-            _reset_internal_queue(conn, r["id"],
-                                  recursive=bool(r["reset_nested"]))
-            conn.commit()
-            mark_queue_cleared(station_id)
-            _LAST_INTERRUPT[station_id] = key
-            conn.close()
-            return True
+        key = (r["id"], r["sid"], today, r["start_time"])
+        # Conjunto, não um valor só: com um valor só, duas playlists
+        # com interrupt/reset ativas ao mesmo tempo se alternavam —
+        # cada uma "esquecia" a outra e interrompia de novo a cada
+        # poucos chunks, varrendo a programação inteira em segundos
+        # (Troço Night 2026-12-18 23h: 1.521 peças em ~1 min no
+        # histórico e o programa não tocou).
+        if key in _LAST_INTERRUPT.get(station_id, set()):
+            continue
+        # reset_queue NÃO interrompe nem limpa fila na virada da
+        # janela: redefinir fila só ao reiniciar a transmissão
+        # (apply_restart_queue_policy). Era essa briga na virada que
+        # varria a programação (Troço Night 2026-12-18 23h).
         if not bo.get("interrupt"):
             continue
-        _LAST_INTERRUPT[station_id] = key
+        _LAST_INTERRUPT.setdefault(station_id, set()).add(key)
         conn.close()
         return True
     conn.close()
@@ -1548,6 +1577,13 @@ def _normalize_song(song):
         return song
     song["full_duration"] = song.get("duration") or 0
     song["duration"] = _effective_duration(song)
+    # Caminho gravado pode ser de outra máquina (migração de VPS):
+    # resolve pelo nome na pasta da estação, igual à fila. Sem isto
+    # o radio_stream via path inexistente e pulava a peça sem tocar
+    # — varrendo o programa inteiro em segundos.
+    _resolved = resolve_media_path(song)
+    if _resolved is not None:
+        song["path"] = str(_resolved)
     # Capa: o dict da mídia traz art_path (coluna do banco), não art_url.
     # Sem isso, o "A Seguir" (que lê art_url) caía sempre na arte genérica.
     if song.get("art_path") and not song.get("art_url"):
@@ -1783,6 +1819,37 @@ def _due_jingle(conn, station_id: int, exclude_ids=None):
         return song
     return None
 
+def _is_block_playlist(p) -> bool:
+    """Bloco sequencial de mídia: playlist sequencial agendada com
+    merge ou loop_once. Toca o bloco INTEIRO, na ordem, a partir do
+    início (voltamos primeiro), sem intercalar vinheta/Hora Certa e
+    sem interromper a música que está tocando — entra na próxima
+    troca natural e só sai quando o bloco acaba (ou a janela fecha).
+    É o formato do intervalo comercial e do programa numerado."""
+    if (p.get("source") or "songs") != "songs":
+        return False
+    if (p.get("play_order") or "") != "sequential":
+        return False
+    if p.get("type") in ("once_per_x_songs", "once_per_x_minutes",
+                         "once_per_hour"):
+        return False  # acionada entra pelo gatilho, não é bloco
+    bo = p.get("_backend_options")
+    if bo is None:
+        bo = _backend_options(p.get("backend_options"))
+    return bool(p.get("loop_once") or bo.get("merge"))
+
+
+def _active_block(active):
+    """O bloco sequencial ativo agora (ou None). Se dois blocos se
+    sobrepõem, o que já começou manda; depois o de janela mais cedo
+    — um intervalo não quebra o programa que já está no ar."""
+    blocks = [p for p in (active or []) if _is_block_playlist(p)]
+    if not blocks:
+        return None
+    blocks.sort(key=lambda p: (str(p.get("start_time") or ""), p["id"]))
+    return blocks[0]
+
+
 def _active_schedules(conn, station_id: int, now: datetime, consume: bool):
     """Janelas de agendamento ativas agora (com os extras aplicados).
 
@@ -1821,41 +1888,44 @@ def _active_schedules(conn, station_id: int, now: datetime, consume: bool):
         if _bo.get("single_track") and \
                 _SINGLE_TRACK_DONE.get(station_id) == (p["id"],) + key:
             continue
-        if p.get("loop_once") and not _loop_once_remaining(
-                conn, p, win_day, now):
-            continue  # já tocou a fila inteira nesta janela: sai dela
+        # Início da janela em UTC (p/ bloco sequencial saber o que já
+        # tocou NESTA janela e recomeçar do início na próxima).
+        _sh, _sm = map(int, str(p["start_time"])[:5].split(":"))
+        _start_dt = datetime.combine(
+            win_day, datetime.min.time().replace(hour=_sh, minute=_sm))
+        if now.tzinfo:
+            _start_dt = _start_dt.replace(tzinfo=now.tzinfo)
+        p["_window_since_utc"] = _start_dt.astimezone(
+            timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        if (p.get("loop_once") or _is_block_playlist(p)) and \
+                not _loop_once_remaining(conn, p, win_day, now):
+            continue  # já tocou o bloco inteiro nesta janela: sai dela
         p["_schedule_key"] = key
         p["_backend_options"] = _bo
         active.append(p)
-        # reset_queue / reset_nested: só na primeira vez que a janela
-        # aparece (e só quando o AutoDJ está consumindo de verdade).
+        # reset_queue / reset_nested NÃO agem na virada da janela:
+        # redefinir fila só ao reiniciar a transmissão (regra do
+        # Antônio, 2026-12-19; apply_restart_queue_policy).
         started = _SCHEDULE_STARTED.setdefault(station_id, set())
         if consume and key not in started:
             started.add(key)
-            if p.get("reset_queue"):
+            if _is_block_playlist(p):
+                # Bloco entrando: tira da fila pré-preenchida o que
+                # tocaria antes/dentro dele (rotação geral e acionadas
+                # vinheta/Hora Certa), preservando pedidos, itens
+                # manuais e peças de outro bloco/programa sequencial.
+                # A música NO AR não é interrompida: o bloco entra na
+                # próxima troca natural, inteiro e do início.
                 conn.execute(
-                    "DELETE FROM station_queue WHERE station_id=?",
-                    (station_id,))
+                    "DELETE FROM station_queue WHERE station_id=?"
+                    " AND is_played=0 AND request_id IS NULL"
+                    " AND playlist_id IS NOT NULL AND playlist_id<>?"
+                    " AND playlist_id NOT IN (SELECT id FROM playlists"
+                    "  WHERE station_id=? AND play_order='sequential'"
+                    "  AND id IN (SELECT playlist_id FROM schedule"
+                    "             WHERE station_id=?))",
+                    (station_id, p["id"], station_id, station_id))
                 conn.commit()
-                mark_queue_cleared(station_id)
-                # Oficial: reset_queue_at_start reseta a fila interna;
-                # reset_queue_recursive estende aos membros aninhados
-                # (menos preserve_queue_on_recursive_reset).
-                _reset_internal_queue(
-                    conn, p["id"], recursive=bool(p.get("reset_nested")))
-            elif p.get("reset_nested"):
-                # Recursivo sem reset principal (tela antiga): reseta
-                # membros aninhados e tira os itens deles da fila.
-                member_ids = _nested_member_ids(conn, p["id"])
-                _reset_internal_queue(conn, p["id"], recursive=True)
-                if member_ids:
-                    conn.execute(
-                        "DELETE FROM station_queue WHERE station_id=?"
-                        " AND playlist_id IN (%s)"
-                        % ",".join("?" * len(member_ids)),
-                        (station_id, *member_ids))
-                    conn.commit()
-                    mark_queue_cleared(station_id)
     return active
 
 
@@ -1870,7 +1940,13 @@ def _maybe_time_announcement(station_id: int):
         row = conn.execute(
             "SELECT backend_type FROM stations WHERE id=?",
             (station_id,)).fetchone()
+        # Bloco sequencial ativo (intervalo/programa): Hora Certa não
+        # intercala dentro do bloco nem atrasa a entrada dele.
+        _block = _active_block(_active_schedules(
+            conn, station_id, now_local(station_id), consume=False))
         conn.close()
+        if _block:
+            return None
         if row and (row["backend_type"] or "") == "none":
             return None
         from hora_certa import compose_hora_certa
@@ -1924,6 +2000,11 @@ def pick_next_song(station_id: int, now: datetime = None, consume: bool = False,
                 if consume:
                     _mark_queue_played(conn, item["id"], now_utc_dt)
                 continue
+            if item.get("media_id") and _is_failed(station_id,
+                                                   item["media_id"]):
+                if consume:
+                    _mark_queue_played(conn, item["id"], now_utc_dt)
+                continue
             media = None
             if item.get("media_id"):
                 media = conn.execute(
@@ -1952,8 +2033,9 @@ def pick_next_song(station_id: int, now: datetime = None, consume: bool = False,
             return None
         # 2) Jingles (playlists marcadas como jingle tocam 1 vez a cada X músicas).
         # Relay agendado ativo nao e interrompido por acionada.
+        block = _active_block(active)
         jingle = None
-        if not _active_remote_schedule(conn, station_id, now_local_dt):
+        if not block and not _active_remote_schedule(conn, station_id, now_local_dt):
             jingle = _due_jingle(conn, station_id, exclude_ids=exclude_ids)
         if jingle:
             return _normalize_song(jingle)
@@ -1972,6 +2054,18 @@ def pick_next_song(station_id: int, now: datetime = None, consume: bool = False,
             # Playlists vazias não entram na rotação: uma playlist vazia
             # sorteada devolvia o fallback em vez de outra música.
             candidates = [p for p in candidates if _playlist_has_music(conn, p)]
+            if block:
+                # Bloco inteiro antes de qualquer rotação: só ele é
+                # candidato até acabar (vinheta/Hora Certa já ficaram
+                # fora acima; a fila pré-preenchida foi limpa na
+                # entrada da janela sem interromper a música no ar).
+                candidates = [p for p in candidates
+                              if p["id"] == block["id"]]
+        if block and not candidates:
+            # Bloco ativo mas todas as peças restantes já estão na
+            # fila (exclude_ids do preenchimento) ou tocadas: nada
+            # novo a enfileirar agora — não sorteia rotação por cima.
+            return None
         if not candidates:
             # Sem janela ativa OU janela ativa so com playlist vazia/
             # nao devida: a vazia nao bloqueia a rotacao geral (antes
@@ -1993,7 +2087,7 @@ def pick_next_song(station_id: int, now: datetime = None, consume: bool = False,
         # ao serem sorteados, sorteiam uma playlist membro pelo peso dela.
         # Vale com OU sem janela de agendamento ativa (antes só entravam
         # sem janela — com janela ativa o grupo sumia da rotação).
-        groups = conn.execute(
+        groups = [] if block else conn.execute(
             "SELECT * FROM playlist_groups WHERE station_id=? AND is_enabled=1",
             (station_id,),
         ).fetchall()
@@ -2130,12 +2224,16 @@ def pick_next_song(station_id: int, now: datetime = None, consume: bool = False,
                     "WHERE pm.playlist_id=? ORDER BY pm.position, m.id",
                     (chosen["id"],),
                 ).fetchall()
-            songs = [dict(s) for s in songs]
-            if chosen.get("_loop_once_since"):
+            songs = [dict(s) for s in songs
+                     if not _is_failed(station_id, s["id"])]
+            _since = chosen.get("_loop_once_since") or (
+                chosen.get("_window_since_utc")
+                if _is_block_playlist(chosen) else None)
+            if _since:
                 _done_ids = {r[0] for r in conn.execute(
                     "SELECT media_id FROM play_history WHERE playlist_id=?"
                     " AND played_at>=? AND media_id IS NOT NULL",
-                    (chosen["id"], chosen["_loop_once_since"])).fetchall()}
+                    (chosen["id"], _since)).fetchall()}
                 songs = [s for s in songs if s["id"] not in _done_ids]
             if exclude_ids:
                 songs = [s for s in songs if s["id"] not in exclude_ids]
@@ -2152,7 +2250,17 @@ def pick_next_song(station_id: int, now: datetime = None, consume: bool = False,
                 return None
             _warn_no_music(station_id)
             return None
-        if chosen.get("play_order") == "sequential":
+        if chosen.get("play_order") == "sequential" and \
+                _is_block_playlist(chosen) and \
+                chosen.get("_window_since_utc"):
+            # Bloco: primeira peça que ainda não tocou NESTA janela,
+            # na ordem da playlist (songs já vem por position e sem
+            # as tocadas/enfileiradas). Cada janela recomeça do
+            # início — pelo voltamos — mesmo se o bloco anterior
+            # parou no meio; nada de começar rotacionado pela
+            # última peça do histórico.
+            song = songs[0]
+        elif chosen.get("play_order") == "sequential":
             _reset_at = _QUEUE_RESET_AT.get(chosen["id"])
             if _reset_at is not None:
                 last_played = conn.execute(
@@ -2325,6 +2433,27 @@ def _repair_queue_order(conn, station_id: int, target: int = None) -> int:
     sorteado de novo quando a fila andar) — a fila não cresce sem
     limite a cada reparo. Retorna quantas acionadas foram inseridas.
     """
+    # Bloco sequencial ativo: nenhuma acionada (vinheta/Hora Certa)
+    # é inserida antes/dentro dele pelo reparo da fila; as que já
+    # estavam enfileiradas saem e voltam a ser devidas depois do
+    # bloco, pelo contador normal.
+    try:
+        _blk = _active_block(_active_schedules(
+            conn, station_id, now_local(station_id), consume=False))
+    except Exception:
+        _blk = None
+    if _blk:
+        conn.execute(
+            "DELETE FROM station_queue WHERE station_id=?"
+            " AND is_played=0 AND request_id IS NULL"
+            " AND playlist_id IS NOT NULL AND playlist_id<>?"
+            " AND playlist_id NOT IN (SELECT id FROM playlists"
+            "  WHERE station_id=? AND play_order='sequential'"
+            "  AND id IN (SELECT playlist_id FROM schedule"
+            "             WHERE station_id=?))",
+            (station_id, _blk["id"], station_id, station_id))
+        conn.commit()
+        return 0
     playlists = {}
     for j in conn.execute(
             "SELECT * FROM playlists WHERE station_id=? AND is_enabled=1"
@@ -3359,7 +3488,10 @@ def _ffmpeg_pair(cur_path: Path, cur_offset: float, nxt_path: Path,
                 break
     finally:
         terminate_and_reap(proc)  # kill+wait: sem zumbi
-        if not fired and not interrupted:
+        # Só marca a próxima como tocando se saiu áudio de verdade:
+        # par que falha sem emitir nada (arquivo ruim/ffmpeg) não
+        # pode registrar a próxima no histórico e varrer a fila.
+        if not fired and not interrupted and out_bytes > 0:
             on_transition()
     return interrupted
 
@@ -4081,6 +4213,21 @@ def radio_stream(station_id: int):
     cur_offset = 0.0
     np_set = False
     was_live = False
+    fail_streak = 0
+
+    def _counted(gen, state, on_first=None):
+        # Conta os bytes de áudio entregues e avisa no 1º chunk: o
+        # histórico/No Ar só registra quando o áudio sai de verdade.
+        while True:
+            try:
+                chunk = next(gen)
+            except StopIteration as e:
+                return e.value
+            if state["bytes"] == 0 and on_first:
+                on_first()
+            state["bytes"] += len(chunk)
+            yield chunk
+
     while True:
         # A próxima publicada vale só durante o par atual: limpa no
         # começo de cada volta e o loop publica a nova ao sortear.
@@ -4132,16 +4279,20 @@ def radio_stream(station_id: int):
             cur_offset = 0.0
             np_set = False
             continue
-        if not np_set:
-            set_now_playing(station_id, cur)
         if cur.get("is_remote"):
             # Playlist de URL remota: toca o stream de outra rádio.
             url = _resolve_remote_url(cur)
             if not url:
+                fail_streak += 1
+                if fail_streak >= 3:
+                    yield from _silence_stream(5)
                 cur = _maybe_time_announcement(station_id) or pick_next_song(station_id, consume=True)
                 cur_offset = 0.0
                 np_set = False
                 continue
+            if not np_set:
+                set_now_playing(station_id, cur)
+                np_set = True
             # Relay: enquanto este trecho toca, um poller em segundo plano
             # busca o "tocando agora" da rádio de origem (API/Icecast/
             # Shoutcast/metadados ICY do próprio stream) e atualiza o
@@ -4212,6 +4363,12 @@ def radio_stream(station_id: int):
             continue
         path = Path(cur["path"])
         if not path.exists():
+            # Sem histórico e sem varredura: a peça sai da rotação
+            # por 10 min e falhas seguidas ganham ritmo de silêncio.
+            _mark_failed(station_id, cur.get("id"))
+            fail_streak += 1
+            if fail_streak >= 3:
+                yield from _silence_stream(5)
             cur = _maybe_time_announcement(station_id) or pick_next_song(station_id, consume=True)
             cur_offset = 0.0
             np_set = False
@@ -4243,9 +4400,15 @@ def radio_stream(station_id: int):
                     state["fired"] = True
                     set_now_playing(station_id, nxt)
 
+            audio_state = {"bytes": 0}
+
+            def _np_first(cur=cur):
+                if not np_set:
+                    set_now_playing(station_id, cur)
+
             try:
                 xf = _XF
-                interrupted = yield from _ffmpeg_pair(path, cur_offset, Path(nxt["path"]),
+                interrupted = yield from _counted(_ffmpeg_pair(path, cur_offset, Path(nxt["path"]),
                                         xf, cur_dur, _fire,
                                         interrupt=lambda: (
                                             stop_requested(station_id)
@@ -4254,10 +4417,19 @@ def radio_stream(station_id: int):
                                             or _interrupt_due(
                                                 station_id, cur.get("playlist_id"),
                                                 now_local(station_id))),
-                                        cur=cur, nxt=nxt)
+                                        cur=cur, nxt=nxt),
+                                        audio_state, _np_first)
             except (FileNotFoundError, OSError):
                 time.sleep(5)
                 continue
+            if audio_state["bytes"] > 0:
+                fail_streak = 0
+                np_set = True
+            elif not interrupted:
+                _mark_failed(station_id, cur.get("id"))
+                fail_streak += 1
+                if fail_streak >= 3:
+                    yield from _silence_stream(5)
             if interrupted and not state["fired"]:
                 # Interrompido (reset urgente/skip/DJ): NÃO avança pra
                 # próxima pré-preenchida — sorteia de novo já, pra
@@ -4271,8 +4443,14 @@ def radio_stream(station_id: int):
             cur, cur_offset = nxt, (_XF if state["fired"] else 0.0)
             np_set = state["fired"]
         else:
+            audio_state = {"bytes": 0}
+
+            def _np_first(cur=cur):
+                if not np_set:
+                    set_now_playing(station_id, cur)
+
             try:
-                interrupted = yield from _ffmpeg_stream(path, offset=cur_offset,
+                interrupted = yield from _counted(_ffmpeg_stream(path, offset=cur_offset,
                                           interrupt=lambda: (
                                               stop_requested(station_id)
                                               or skip_requested(station_id)
@@ -4280,10 +4458,19 @@ def radio_stream(station_id: int):
                                               or _interrupt_due(
                                                   station_id, cur.get("playlist_id"),
                                                   now_local(station_id))),
-                                          media=cur)
+                                          media=cur),
+                                          audio_state, _np_first)
             except (FileNotFoundError, OSError):
                 time.sleep(5)
                 continue
+            if audio_state["bytes"] > 0:
+                fail_streak = 0
+                np_set = True
+            elif not interrupted:
+                _mark_failed(station_id, cur.get("id"))
+                fail_streak += 1
+                if fail_streak >= 3:
+                    yield from _silence_stream(5)
             if interrupted:
                 cur = _maybe_time_announcement(station_id) or \
                     pick_next_song(station_id, consume=True)

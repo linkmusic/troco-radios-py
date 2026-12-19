@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.1.1 — bloco sequencial inteiro e fim da varredura
+
+- Bloco sequencial de mídia (merge ou loop_once agendado, ex.:
+  intervalo comercial e programa numerado) toca o bloco INTEIRO,
+  na ordem, a partir do início em cada janela — pelo voltamos,
+  sem começar rotacionado mesmo se o bloco anterior parou no
+  meio. Vinheta e Hora Certa não intercalam dentro do bloco, a
+  fila pré-preenchida nasce com o bloco na ordem e o bloco não
+  interrompe a música que está tocando: entra na próxima troca
+  natural. backend_options "merge" em texto puro agora vale.
+- "Redefinir fila" do agendamento (reset_queue/reset_nested) só
+  vale ao REINICIAR a transmissão, nunca a cada janela/programa:
+  não limpa a fila nem interrompe a música na virada do horário.
+- Fim da varredura que quebrou o Troço Night de 2026-12-18 23h
+  (1.521 peças em ~1 min no histórico, programa sem tocar):
+  interrupt de duas playlists ativas não se alterna mais
+  interrompendo a cada poucos chunks; caminho de mídia gravado
+  de outra máquina resolve pelo nome na pasta da estação também
+  na escolha direta da playlist; histórico/No Ar só registram
+  quando o áudio sai de verdade; peça que não toca sai da
+  rotação por 10 min e falhas seguidas ganham ritmo de silêncio
+  em vez de girar varrendo a programação.
+
 ## 2.1.0 — release beta consolidada
 
 - Release fechada com número maior que a versão normal de trabalho

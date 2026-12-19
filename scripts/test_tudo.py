@@ -362,7 +362,7 @@ def main():
     row = conn.execute("SELECT end_date FROM schedule WHERE playlist_id=?", (pl_loop["id"],)).fetchone()
     check("loop_once: janela passada não repete", row and row[0] == now.strftime("%Y-%m-%d"), row)
     conn.close()
-    # reset_queue: fila com itens -> janela ativa limpa a fila
+    # reset_queue: só ao reiniciar a transmissão; na janela não limpa
     st, pl_rq = mk_pl(f"ResetQTudo{SUFFIX}")
     api("POST", f"/api/playlists/{pl_rq['id']}/media", TOKEN, {"media_id": R1})
     api("POST", f"/api/stations/{ROT}/queue", TOKEN, {"media_id": R2})
@@ -373,7 +373,8 @@ def main():
     check("agendamento reset_queue criado", st in (200, 201), (st, sc))
     autodj.pick_next_song(ROT, consume=True)
     st, q = api("GET", f"/api/stations/{ROT}/queue", TOKEN)
-    check("reset_queue limpou a fila", isinstance(q, list) and len(q) == 0, q)
+    check("reset_queue não limpa a fila na janela (só no restart)",
+          isinstance(q, list) and len(q) >= 1, q)
     # reset_nested: item da fila com playlist membro -> some
     st, pl_rn = mk_pl(f"ResetNTudo{SUFFIX}", source="playlists")
     api("POST", f"/api/playlists/{pl_rn['id']}/media", TOKEN, {"media_id": R1})
