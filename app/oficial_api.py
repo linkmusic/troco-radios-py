@@ -4446,6 +4446,8 @@ def _episode_mapped(station_id: int, podcast_id: int, r: dict) -> dict:
                    f"/episode/{r['id']}/art",
             "download": f"/api/station/{station_id}/podcast/{podcast_id}"
                         f"/episode/{r['id']}/media",
+            "play": f"/api/station/{station_id}/podcast/{podcast_id}"
+                    f"/episode/{r['id']}/play",
         },
     }
 
@@ -4764,6 +4766,21 @@ def oficial_get_episode_media(station_id: int, podcast_id: int,
         raise HTTPException(404, "Episódio sem mídia")
     return FileResponse(row["media_path"],
                         filename=row.get("media_filename") or "episodio.mp3")
+
+
+@router.get("/api/station/{station_id}/podcast/{podcast_id}/episode/{episode_id}/play")
+def oficial_play_episode_media(station_id: int, podcast_id: int,
+                               episode_id: int,
+                               user: dict = Depends(require_station_view)):
+    """Ouvir o episódio no painel: inline com Range (o /media é
+    download e o botão de ouvir não tocava)."""
+    _station_or_404(station_id)
+    _row_in_station("podcasts", podcast_id, station_id, "Podcast")
+    row = _episode_row_or_404(podcast_id, episode_id)
+    if not row.get("media_path") or not Path(row["media_path"]).exists():
+        raise HTTPException(404, "Episódio sem mídia")
+    return FileResponse(row["media_path"],
+                        content_disposition_type="inline")
 
 
 @router.delete("/api/station/{station_id}/podcast/{podcast_id}/episode/{episode_id}/media")

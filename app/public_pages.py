@@ -1417,6 +1417,7 @@ def _public_episode(st: dict, podcast_id: int, r: dict) -> dict:
         "art": f"{base}/art" if r.get("art_path") else None,
         "links": {"self": base, "art": f"{base}/art",
                   "download": f"{base}/download",
+                  "play": f"{base}/play",
                   "media": f"{base}/download"},
     }
 
@@ -1548,3 +1549,19 @@ def public_episode_download(station_id: str, podcast_id: int,
         media_type=mimetypes.guess_type(row["media_path"])[0]
         or "audio/mpeg",
         filename=row.get("media_filename") or "episodio.mp3")
+
+
+@router.get("/api/station/{station_id}/public/podcast/{podcast_id}/episode/{episode_id}/play")
+def public_episode_play(station_id: str, podcast_id: int, episode_id: int):
+    """Ouvir o episódio na página pública: inline com Range."""
+    st = _station_by_id_or_short(station_id)
+    _check_public_api(st)
+    row = _published_episode(st, podcast_id, episode_id)
+    if not row.get("media_path") or not Path(row["media_path"]).exists():
+        raise HTTPException(404, "Episódio não encontrado")
+    import mimetypes
+    return FileResponse(
+        row["media_path"],
+        media_type=mimetypes.guess_type(row["media_path"])[0]
+        or "audio/mpeg",
+        content_disposition_type="inline")

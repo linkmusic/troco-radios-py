@@ -33,6 +33,16 @@ access in the browser, like the official AzuraCast, the setup
 screen opens: you choose your administrator **email and password**
 and create your **first station**. There is no default account.
 
+**Built-in spoken time announcement (Hora Certa)** — a feature the
+official panel does not have: the panel itself generates the spoken
+time every minute, in each station's timezone, with no external
+script or cron. Central voices live in `data/hora_certa/<voice>/`
+(ZaraRadio `HRSxx`/`MINxx` format), a "Hora Certa" playlist is
+created automatically on every station (every 2 songs; the owner
+picks the voice), announcements are assembled at play time
+(Full, Short, ZaraRadio or Custom formats), and a default voice can
+be generated on the server with espeak-ng.
+
 It runs comfortably on a **1 CPU / 300 MB RAM VPS** for one station
 (measured at ~174 MB, ~250 MB peak, 15–30% of one core); use
 512 MB–1 GB for several stations or production headroom.

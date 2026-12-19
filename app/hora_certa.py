@@ -475,6 +475,7 @@ def hora_certa_status(station_id: int) -> dict:
         if not playlist:
             return {"has_playlist": False,
                     "engine": bool(shutil.which("espeak-ng")),
+                    "central_voices": list_central_voices(),
                     "formats": _formats_info()}
         fmt = playlist.get("time_format") or "completo"
         if fmt not in TIME_FORMATS:
@@ -493,6 +494,7 @@ def hora_certa_status(station_id: int) -> dict:
             "time_format": fmt,
             "time_custom": playlist.get("time_custom") or "",
             "formats": _formats_info(),
+            "central_voices": list_central_voices(),
             "parts_found": len(found),
             "parts_total": len(needed),
             "missing": missing,

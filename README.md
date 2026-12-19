@@ -32,8 +32,16 @@ pequena.
   com agenda, WebDJ no navegador e gravação opcional.
 - Mounts MP3/AAC, HLS, relays remotos, páginas públicas, player,
   histórico, pedidos de música, podcasts e agenda.
-- Usuários, funções/permissões, chaves de API, SFTP,
-  relatórios de ouvintes e hora certa falada.
+- Usuários, funções/permissões, chaves de API, SFTP e
+  relatórios de ouvintes.
+- **Hora Certa integrada** (diferencial): o próprio painel gera a
+  hora falada a cada minuto, no fuso de cada estação, sem script
+  externo nem cron. Vozes centrais em `data/hora_certa/<voz>/`
+  (formato ZaraRadio `HRSxx`/`MINxx`), playlist "Hora Certa" criada
+  automaticamente em cada estação (a cada 2 músicas; o dono escolhe
+  a voz), anúncio montado na hora de tocar nos formatos Completo,
+  Curto, ZaraRadio ou Personalizado, e voz padrão gerada no
+  servidor com espeak-ng para quem não tem arquivos de voz.
 - Backup/restauração em formato compatível com o backup global do
   AzuraCast (`.zip`/`.tar.gz` com banco e mídia das estações).
 - Site/app por estação a partir de modelos locais em `templates/`
