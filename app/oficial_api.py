@@ -248,7 +248,7 @@ def _azura_media(station: dict, m: dict, conn) -> dict:
         "links": {
             "self": f"/api/station/{sid}/files/{mid}",
             "edit": f"/api/station/{sid}/files/{mid}",
-            "play": f"/api/media/{mid}/download",
+            "play": f"/api/media/{mid}/play",
             "download": f"/api/media/{mid}/download",
             "art": f"/api/media/{mid}/art",
             "waveform": f"/api/station/{sid}/files/{mid}/waveform",
@@ -272,6 +272,13 @@ def _rel_after_media(stored):
         return p[idx + 7:]
     if p.startswith("media/"):
         return p[6:]
+    if not p.startswith("/") and "/" in p:
+        # Path já relativo à pasta de mídia (ex.: "Programas/Night/
+        # 01-abertura.mp3", como a migração gravou): é ele mesmo.
+        # Antes caía só no nome do arquivo, nunca casava com o disco
+        # e a linha virava "unprocessable_file": sem duração, sem
+        # playlists e SEM botão de ouvir no gerenciador.
+        return p
     return Path(p).name
 
 
@@ -1058,6 +1065,21 @@ def file_waveform_cache(station_id: int, media_id: int, payload: dict,
     except Exception:
         pass
     return {"status": "saved"}
+
+
+@router.get("/api/media/{media_id}/play")
+def media_play(media_id: int, user: dict = Depends(get_current_user)):
+    """Prévia de áudio inline (player do gerenciador): sem
+    Content-Disposition de download, com Range p/ buscar no áudio."""
+    from autodj import resolve_media_path
+    import routes as _routes
+    media = _row_or_404("media", media_id, "Mídia")
+    if not _routes._can_view_station(user, media["station_id"]):
+        raise HTTPException(404, "Mídia não encontrada")
+    path = resolve_media_path(media)
+    if path is None:
+        raise HTTPException(404, "Arquivo não encontrado no disco")
+    return FileResponse(path, content_disposition_type="inline")
 
 
 @router.get("/api/media/{media_id}/download")
