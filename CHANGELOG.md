@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.0 — release beta consolidada
+
+- Release fechada com número maior que a versão normal de trabalho
+  (2.0.167): reúne tudo desde a v2.0.153 — login sem erro cru,
+  fusos no formato oficial, sem Web Hooks, player mais rápido,
+  encoders de qualidade em qualquer formato, aba Atualizações
+  funcional com escolha release/versão atual e download do canal
+  escolhido, velocidade real das interfaces de rede, podcasts da
+  playlist com fuso de publicação, metadados ICY no stream e
+  chave de API com X-API-Key.
+- Daqui em diante: a versão normal continua 2.1.1, 2.1.2... e a
+  próxima release fechada sobe o degrau (2.2.0).
+
 ## 2.0.167 — atualização baixa do canal escolhido
 
 - "Atualizar via Web" baixa a release publicada se a escolha for
