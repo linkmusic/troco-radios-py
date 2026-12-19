@@ -459,14 +459,55 @@
       '<input class="form-check-input" type="checkbox" id="troco-auto-update-check">' +
       '<label class="form-check-label" for="troco-auto-update-check">' +
       'Atualização automática</label></div>' +
-      '<p class="card-text text-muted mb-0">Uma vez por dia, se houver ' +
-      'versão nova, o painel atualiza sozinho e reinicia.</p></div>';
+      '<p class="card-text text-muted">Uma vez por dia, se houver ' +
+      'versão nova, o painel atualiza sozinho e reinicia.</p>' +
+      '<div class="form-check"><input class="form-check-input" type="radio" ' +
+      'name="troco-update-channel" id="troco-channel-stable" value="stable">' +
+      '<label class="form-check-label" for="troco-channel-stable">' +
+      'Release publicada <span class="text-muted" id="troco-release-version"></span></label></div>' +
+      '<div class="form-check"><input class="form-check-input" type="radio" ' +
+      'name="troco-update-channel" id="troco-channel-rolling" value="rolling">' +
+      '<label class="form-check-label" for="troco-channel-rolling">' +
+      'Versão atual do GitHub <span class="text-muted" id="troco-main-version"></span></label></div>' +
+      '<p class="card-text text-muted mb-0 mt-2">Você escolhe: a release ' +
+      'é a versão fechada; a atual é a mais nova do GitHub, com as ' +
+      'correções recentes, mas pode ter bugs por ainda não ser a ' +
+      'release fechada.</p></div>';
     anchor.parentNode.insertBefore(box, anchor.nextSibling);
     var check = box.querySelector('#troco-auto-update-check');
     fetch('/api/admin/settings/general', { credentials: 'same-origin' })
       .then(function (r) { return r.json(); })
-      .then(function (s) { check.checked = !!(s && s.auto_update); })
+      .then(function (s) {
+        check.checked = !!(s && s.auto_update);
+        var ch = (s && s.release_channel) || 'stable';
+        var radio = box.querySelector('#troco-channel-' + ch);
+        if (radio) radio.checked = true;
+      })
       .catch(function () {});
+    fetch('/api/admin/updates', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (u) {
+        if (u && u.release_version) {
+          box.querySelector('#troco-release-version').textContent =
+            '(' + u.release_version + ')';
+        }
+        if (u && u.main_version) {
+          box.querySelector('#troco-main-version').textContent =
+            '(' + u.main_version + ')';
+        }
+      })
+      .catch(function () {});
+    box.querySelectorAll('input[name="troco-update-channel"]')
+      .forEach(function (radio) {
+        radio.addEventListener('change', function () {
+          fetch('/api/admin/settings', {
+            method: 'PUT', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ release_channel: radio.value })
+          }).then(function () { location.reload(); })
+            .catch(function () {});
+        });
+      });
     check.addEventListener('change', function () {
       fetch('/api/admin/settings', {
         method: 'PUT', credentials: 'same-origin',

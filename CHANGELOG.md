@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.166 — você escolhe: release ou versão atual
+
+- A verificação de atualização consulta o GitHub e compara as
+  versões de verdade. Na tela de atualizações a pessoa escolhe
+  entre a release publicada e a versão atual do GitHub (com aviso
+  de que a atual pode ter bugs por não ser a release fechada),
+  mostrando o número das duas.
+
 ## 2.0.165 — chave de API funciona (X-API-Key)
 
 - A autenticação agora aceita o cabeçalho X-API-Key, como a API do

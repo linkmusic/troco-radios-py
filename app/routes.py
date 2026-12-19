@@ -7035,40 +7035,39 @@ def _admin_updates_info():
                   or "stable").strip().lower()
     if channel not in ("stable", "rolling"):
         channel = "stable"
+    release_version = ""
+    main_version = ""
     try:
-        if channel == "stable":
-            # Stable: só release publicada (tag), não commit solto.
-            # /releases (não /releases/latest): nossas releases são
-            # pre-release (beta) e o /latest ignora pre-releases.
-            req = urllib.request.Request(
-                "https://api.github.com/repos/linkmusic/troco-radios-py"
-                "/releases?per_page=1",
+        # Consulta os dois no GitHub e compara com a instalada; quem
+        # escolhe é a pessoa, na tela de atualizações: release
+        # publicada (stable) ou versão atual da main (rolling).
+        req = urllib.request.Request(
+            "https://api.github.com/repos/linkmusic/troco-radios-py"
+            "/releases?per_page=1",
+            headers={"User-Agent": "Troco-Radios"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            rels = json.loads(resp.read().decode("utf-8"))
+        rel = rels[0] if rels else {}
+        release_version = str(rel.get("tag_name") or "").strip()
+        try:
+            req2 = urllib.request.Request(
+                "https://raw.githubusercontent.com/linkmusic/"
+                "troco-radios-py/main/version.json",
                 headers={"User-Agent": "Troco-Radios"})
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                rels = json.loads(resp.read().decode("utf-8"))
-            rel = rels[0] if rels else {}
-            tag = str(rel.get("tag_name") or "").strip()
-            if tag:
-                latest = {"sha": tag, "tag": tag,
-                          "message": rel.get("name") or tag,
-                          "date": rel.get("published_at") or ""}
-        else:
-            # Rolling: últimos commits, ignorando os que só atualizam
-            # o version.json.
-            req = urllib.request.Request(
-                "https://api.github.com/repos/linkmusic/troco-radios-py/commits?sha=main&per_page=5",
-                headers={"User-Agent": "Troco-Radios"})
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                commits = json.loads(resp.read().decode("utf-8"))
-            for data in commits:
-                msg = (data.get("commit", {}).get("message", "") or "")
-                if msg.startswith("version.json:"):
-                    continue
-                latest = {"sha": data.get("sha", ""),
-                          "message": msg.splitlines()[0],
-                          "date": data.get("commit", {}).get("committer", {})
-                          .get("date", "")}
-                break
+            with urllib.request.urlopen(req2, timeout=8) as resp2:
+                main_version = str(json.loads(
+                    resp2.read().decode("utf-8")).get("version")
+                    or "").strip()
+        except Exception:
+            pass
+        chosen = release_version if channel == "stable" else (
+            "v" + main_version if main_version else "")
+        if chosen:
+            latest = {"sha": chosen, "tag": chosen,
+                      "message": ("Release " + chosen
+                                  if channel == "stable"
+                                  else "Versão atual " + chosen),
+                      "date": rel.get("published_at") or ""}
     except Exception as e:
         # Repositório privado: a API do GitHub devolve 404 sem token.
         if "404" in str(e):
@@ -7088,21 +7087,18 @@ def _admin_updates_info():
     # needs_release_update; sem ele, "VERIFICAR ATUALIZAÇÕES" nunca
     # mudava nada). Os campos antigos (version, installed_commit,
     # latest, error, hint) ficam para o painel antigo (app.js).
-    if channel == "stable" and latest and latest.get("tag"):
-        def _vt(value):
-            parts = []
-            for piece in str(value).strip().lstrip("vV").split("."):
-                digits = "".join(c for c in piece if c.isdigit())
-                parts.append(int(digits) if digits else 0)
-            return tuple(parts)
+    def _vt(value):
+        parts = []
+        for piece in str(value).strip().lstrip("vV").split("."):
+            digits = "".join(c for c in piece if c.isdigit())
+            parts.append(int(digits) if digits else 0)
+        return tuple(parts)
+    if latest and latest.get("tag"):
         needs_release = _vt(latest["tag"]) > _vt(get_version())
         latest_release = latest["tag"]
     else:
-        needs_release = bool(
-            latest and latest.get("sha") and installed_commit
-            and not latest["sha"].startswith(installed_commit)
-            and not installed_commit.startswith(latest["sha"][:7]))
-        latest_release = latest.get("sha", "")[:7] if latest else None
+        needs_release = False
+        latest_release = None
     return {"version": get_version(),
             "installed_commit": installed_commit,
             "release_channel": channel,
@@ -7115,7 +7111,9 @@ def _admin_updates_info():
                 channel == "rolling" and needs_release),
             "rolling_updates_available": (
                 1 if channel == "rolling" and needs_release else 0),
-            "can_switch_to_stable": channel != "stable"}
+            "can_switch_to_stable": channel != "stable",
+            "release_version": release_version or None,
+            "main_version": ("v" + main_version) if main_version else None}
 
 
 _WEB_UPDATE_LOCK = threading.Lock()
