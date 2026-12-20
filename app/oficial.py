@@ -523,7 +523,7 @@ def _dashboard_html(user, request=None) -> str:
 <link rel="stylesheet" href="/static/vite_dist/assets/Layout-Dx0ql2RE.css">
 {_internal_style}
 <!-- Crossfade, AutoCue, ReplayGain e pós-processamento fora do painel (CPU); desligados no motor. -->
-<script src="/static/hide-fields.js?v=2.1.7"></script>
+<script src="/static/hide-fields.js?v=2.1.8"></script>
 </head>
 <body class="page-full">
 <div id="app"></div>

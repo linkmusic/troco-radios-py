@@ -2356,7 +2356,7 @@ def dashboard_stations(request: Request,
     except ValueError:
         page = 1
     total = len(rows)
-    if per_page:
+    if per_page > 0:
         rows = rows[(page - 1) * per_page:page * per_page]
     return {"total": total, "rows": rows}
 

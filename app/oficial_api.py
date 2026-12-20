@@ -554,8 +554,12 @@ def files_list(station_id: int, request: Request,
     else:
         rows.sort(key=lambda r: (r["type"] != "directory", (r.get("text") or "").lower()))
     total = len(rows)
-    start = max((current - 1), 0) * max(rowCount, 1)
-    return {"total": total, "rows": rows[start:start + max(rowCount, 1)]}
+    # Filtro "All" do DataTable oficial manda rowCount=-1: sem
+    # tratar, max(rowCount,1) devolvia só 1 música de 600+.
+    if rowCount <= 0:
+        return {"total": total, "rows": rows}
+    start = max((current - 1), 0) * rowCount
+    return {"total": total, "rows": rows[start:start + rowCount]}
 
 
 @router.get("/api/station/{station_id}/files/directories")

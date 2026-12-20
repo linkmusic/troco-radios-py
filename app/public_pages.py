@@ -866,7 +866,7 @@ def public_requests_list(short: str, request: Request):
                    reverse=(order == "DESC"))
     else:
         items.sort(key=lambda i: (i["song"].get("title") or "").lower())
-    if per_page:
+    if per_page > 0:
         items = items[(page - 1) * per_page:page * per_page]
     return {"total": total, "rows": items}
 
@@ -918,7 +918,7 @@ def public_ondemand_list(short: str, request: Request):
                    reverse=(order == "DESC"))
     else:
         items.sort(key=lambda i: (i["media"].get("title") or "").lower())
-    if per_page:
+    if per_page > 0:
         items = items[(page - 1) * per_page:page * per_page]
     return {"total": total, "rows": items}
 
@@ -1466,7 +1466,7 @@ def public_podcasts_list(station_id: str, request: Request):
         items = [i for i in items
                  if search.lower() in (i["title"] + i["author"]).lower()]
     total = len(items)
-    if per_page:
+    if per_page > 0:
         items = items[(page - 1) * per_page:page * per_page]
     return {"total": total, "rows": items}
 
@@ -1513,7 +1513,7 @@ def public_episodes_list(station_id: str, podcast_id: int,
     if search:
         items = [i for i in items if search.lower() in i["title"].lower()]
     total = len(items)
-    if per_page:
+    if per_page > 0:
         items = items[(page - 1) * per_page:page * per_page]
     return {"total": total, "rows": items}
 
