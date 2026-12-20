@@ -1602,6 +1602,18 @@ def _normalize_song(song):
     _resolved = resolve_media_path(song)
     if _resolved is not None:
         song["path"] = str(_resolved)
+    # Hora Certa regerada a cada minuto: a duração do banco/fila
+    # pode ser de outro minuto e cortar o anúncio. Sonda o
+    # arquivo real na hora de tocar.
+    _p = str(song.get("path") or "")
+    if "hora_certa_" in _p and _resolved is not None:
+        try:
+            _real = float(probe_media(Path(_p)).get("duration") or 0)
+            if _real > 0:
+                song["duration"] = _real
+                song["full_duration"] = _real
+        except Exception:
+            pass
     # Capa: o dict da mídia traz art_path (coluna do banco), não art_url.
     # Sem isso, o "A Seguir" (que lê art_url) caía sempre na arte genérica.
     if song.get("art_path") and not song.get("art_url"):

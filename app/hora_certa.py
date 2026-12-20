@@ -735,17 +735,28 @@ def _register_auto_media(conn, station_id: int, path: Path, voice: str,
             info = {**info, "duration": float(_real["duration"])}
     except Exception:
         pass
-    row = conn.execute(
-        "SELECT id FROM media WHERE station_id=? AND path=?",
-        (station_id, str(path))).fetchone()
-    if row:
-        conn.execute(
-            "UPDATE media SET filename=?, title=?, artist=?, album=?,"
-            " duration=?, size=? WHERE id=?",
-            (path.name, title, info.get("artist", ""), info.get("album", ""),
-             float(info.get("duration") or 0), path.stat().st_size, row["id"]))
+    # Casa por nome do arquivo, não só pelo caminho absoluto:
+    # estação migrada guarda path relativo ("Hora Certa/...") e a
+    # playlist aponta para ESSA linha — atualizar só a absoluta
+    # deixava a duração velha na linha que toca e o anúncio era
+    # cortado no meio (Troço FM 2026-12-20: só "12 horas").
+    rows = conn.execute(
+        "SELECT id FROM media WHERE station_id=? AND filename=?",
+        (station_id, path.name)).fetchall()
+    if rows:
+        for row in rows:
+            conn.execute(
+                "UPDATE media SET filename=?, title=?, artist=?, album=?,"
+                " duration=?, size=? WHERE id=?",
+                (path.name, title, info.get("artist", ""),
+                 info.get("album", ""), float(info.get("duration") or 0),
+                 path.stat().st_size, row["id"]))
+            conn.execute(
+                "UPDATE station_queue SET duration=? WHERE media_id=?"
+                " AND is_played=0",
+                (float(info.get("duration") or 0), row["id"]))
         conn.commit()
-        return int(row["id"])
+        return int(rows[0]["id"])
     cur = conn.execute(
         "INSERT INTO media (station_id, path, filename, title, artist,"
         " album, duration, size) VALUES (?,?,?,?,?,?,?,?)",
