@@ -4222,7 +4222,7 @@ def _silence_stream(seconds: int = 10):
             time.sleep(min(ahead - 0.2, 0.5))
 
 
-def radio_stream(station_id: int):
+def _radio_stream_raw(station_id: int):
     """Gerador infinito do áudio da rádio (PCM interno s16le 44,1k).
 
     Com crossfade configurado (> 0 s), o fim de cada música é sobreposto
@@ -4513,3 +4513,26 @@ def radio_stream(station_id: int):
             _consume_queue_item(station_id, nxt)
             cur, cur_offset = nxt, 0.0
             np_set = False
+
+
+def radio_stream(station_id: int):
+    """Ritmo global de tempo real sobre o gerador bruto.
+
+    Cada par/música tinha folga própria de ~1 s e o relógio
+    reiniciava a cada peça: a entrega ficava 1 s mais rápida por
+    música, as filas internas enchiam e pedaços eram descartados
+    — vinheta/Hora Certa curta saía cortada no ouvinte (Troço FM
+    2026-12-20). Aqui o total de bytes PCM é paced contra um
+    relógio único, com folga máxima de 0,5 s."""
+    start = time.monotonic()
+    sent = 0
+    for chunk in _radio_stream_raw(station_id):
+        sent += len(chunk)
+        ahead = sent / _PCM_BPS - (time.monotonic() - start)
+        if ahead > 0.5:
+            time.sleep(min(ahead - 0.5, 0.6))
+        elif ahead < -5.0:
+            # Atraso grande (ao vivo, restart): reancora o relógio.
+            start = time.monotonic()
+            sent = 0
+        yield chunk
