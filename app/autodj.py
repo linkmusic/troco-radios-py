@@ -1269,6 +1269,144 @@ def _last_occurrence_utc(conn, station_id: int, playlist_id: int,
     return max(cands) if cands else None
 
 
+
+def _is_hour_block(playlist) -> bool:
+    """Intervalo comercial por minuto: once_per_hour + sequencial +
+    merge = bloco inteiro na ordem no minuto configurado, sem
+    agendamento/janela. Sem merge, once_per_hour segue sorteando
+    1 peca (comercial solto), como antes."""
+    if not isinstance(playlist, dict):
+        playlist = dict(playlist)
+    return (playlist.get("type") == "once_per_hour"
+            and (playlist.get("play_order") or "") == "sequential"
+            and bool(_backend_options(
+                playlist.get("backend_options")).get("merge")))
+
+
+def _hour_block_progress(conn, station_id: int, playlist,
+                         est_start_utc: datetime):
+    """Progresso do bloco por minuto: peca enfileirada ou tocada
+    ha pouco manda a proxima da ordem. Devolve dict com next_idx
+    (None = bloco completo) ou None se nao comecou/esta velho."""
+    if not isinstance(playlist, dict):
+        playlist = dict(playlist)
+    rows = conn.execute(
+        "SELECT m.id FROM media m JOIN playlist_media pm"
+        " ON pm.media_id=m.id WHERE pm.playlist_id=?"
+        " ORDER BY pm.position, m.id", (playlist["id"],)).fetchall()
+    ids = [r["id"] for r in rows]
+    if not ids:
+        return None
+    queued = [r["media_id"] for r in conn.execute(
+        "SELECT media_id FROM station_queue WHERE station_id=?"
+        " AND is_played=0 AND playlist_id=? ORDER BY position",
+        (station_id, playlist["id"])).fetchall()
+        if r["media_id"] in ids]
+    if queued:
+        idx = ids.index(queued[-1])
+        return {"next_idx": idx + 1 if idx + 1 < len(ids) else None,
+                "ids": ids}
+    last = conn.execute(
+        "SELECT media_id, played_at FROM play_history"
+        " WHERE station_id=? AND playlist_id=?"
+        " ORDER BY id DESC LIMIT 1",
+        (station_id, playlist["id"])).fetchone()
+    if last and last["media_id"] in ids and last["played_at"]:
+        played = parse_utc(last["played_at"])
+        if played is not None:
+            age = (est_start_utc - played).total_seconds()
+            if -60 <= age <= 900:
+                idx = ids.index(last["media_id"])
+                return {"next_idx": idx + 1 if idx + 1 < len(ids)
+                        else None, "ids": ids}
+    return None
+
+
+def _hour_block_due_score(conn, station_id: int, playlist,
+                          est_start_utc: datetime):
+    """Bloco por minuto devido? Em andamento: continua ate acabar
+    (prioridade maxima, sem vinheta/Hora Certa no meio). Inicio:
+    so na janela do minuto (minuto ate minuto+9, na troca natural
+    de faixa), 1x por ciclo e nunca dentro de programa agendado
+    ativo no horario estimado -- intervalo das :18 nao entra
+    atrasado depois que o programa das 15h acaba."""
+    prog = _hour_block_progress(conn, station_id, playlist,
+                                est_start_utc)
+    if prog is not None:
+        return 100.0 if prog["next_idx"] is not None else None
+    minute = int(playlist.get("play_per_hour_minute") or 0)
+    est_local = est_start_utc.astimezone(station_tz(station_id))
+    cycle = est_local.replace(minute=minute, second=0,
+                              microsecond=0)
+    if est_local < cycle:
+        cycle -= timedelta(hours=1)
+    if (est_local - cycle).total_seconds() > 9 * 60:
+        return None
+    last_occ = _last_occurrence_utc(conn, station_id, playlist["id"])
+    if last_occ is not None and \
+            last_occ >= cycle.astimezone(timezone.utc):
+        return None
+    try:
+        # Virada de programa (Troço FM 2026-12-22): bloco das :58
+        # dentro do programa ficava "devido" e soltava inteiro
+        # quando o programa acabava (06:59), e bloco das 05:58 era
+        # cortado pelo programa das 06:00. Regras: se havia
+        # programa agendado ativo no minuto do disparo, o ciclo
+        # conta como consumido pelo programa (ele ja tem intervalo
+        # final proprio); e nao comeca se um programa comeca em
+        # ate 3 minutos.
+        for _when in (cycle, est_local,
+                      est_local + timedelta(minutes=3)):
+            if _active_block(_active_schedules(
+                    conn, station_id, _when, consume=False)):
+                return None
+    except Exception:
+        pass
+    return 50.0 + est_local.minute / 60.0
+
+
+def _hour_block_active(conn, station_id: int) -> bool:
+    """Algum bloco por minuto em andamento agora?"""
+    now_utc = datetime.now(timezone.utc)
+    for r in conn.execute(
+            "SELECT * FROM playlists WHERE station_id=?"
+            " AND is_enabled=1 AND type='once_per_hour'",
+            (station_id,)).fetchall():
+        p = dict(r)
+        if not _is_hour_block(p):
+            continue
+        prog = _hour_block_progress(conn, station_id, p, now_utc)
+        if prog is not None and prog["next_idx"] is not None:
+            return True
+    return False
+
+
+def _triggered_choice(conn, station_id: int, playlist, songs,
+                      exclude_ids=None):
+    """Peca da acionada: bloco por minuto vai na ordem (primeira
+    ou proxima do progresso), nunca sorteada/rotacionada."""
+    if _is_hour_block(playlist):
+        prog = _hour_block_progress(
+            conn, station_id, playlist, datetime.now(timezone.utc))
+        if prog is not None:
+            if prog["next_idx"] is None:
+                return None
+            want = prog["ids"][prog["next_idx"]]
+        else:
+            want = songs[0]["id"] if songs else None
+        for song in songs:
+            if song["id"] == want:
+                if exclude_ids and song["id"] in exclude_ids:
+                    return None
+                return song
+        return None
+    pool = songs
+    if exclude_ids:
+        fresh = [x for x in songs if x["id"] not in exclude_ids]
+        if fresh:
+            pool = fresh
+    return random.choice(pool) if pool else None
+
 def _triggered_due_score(conn, station_id: int, playlist,
                          est_start_utc: datetime, since_songs=None,
                          items=None, est_starts=None,
@@ -1337,6 +1475,9 @@ def _triggered_due_score(conn, station_id: int, playlist,
         if elapsed >= interval:
             return elapsed / interval
         return None
+    if ptype == "once_per_hour" and _is_hour_block(playlist):
+        return _hour_block_due_score(conn, station_id, playlist,
+                                     est_start_utc)
     if ptype == "once_per_hour":
         minute = int(playlist.get("play_per_hour_minute") or 0)
         if est_local.minute < minute:
@@ -1839,12 +1980,10 @@ def _due_jingle(conn, station_id: int, exclude_ids=None):
                  if not _is_failed(station_id, x["id"])]
         if not songs:
             continue
-        pool = songs
-        if exclude_ids:
-            fresh = [x for x in songs if x["id"] not in exclude_ids]
-            if fresh:
-                pool = fresh
-        song = random.choice(pool)
+        song = _triggered_choice(conn, station_id, chosen, songs,
+                                 exclude_ids=exclude_ids)
+        if song is None:
+            continue
         song["playlist_id"] = chosen["id"]
         song["playlist_name"] = chosen["name"]
         return song
@@ -1975,8 +2114,13 @@ def _maybe_time_announcement(station_id: int):
         # intercala dentro do bloco nem atrasa a entrada dele.
         _block = _active_block(_active_schedules(
             conn, station_id, now_local(station_id), consume=False))
+        _hour_block = False
+        try:
+            _hour_block = _hour_block_active(conn, station_id)
+        except Exception:
+            pass
         conn.close()
-        if _block:
+        if _block or _hour_block:
             return None
         if row and (row["backend_type"] or "") == "none":
             return None
@@ -2634,7 +2778,10 @@ def _repair_queue_order(conn, station_id: int, target: int = None) -> int:
             break
         if not songs or playlist is None:
             break
-        song = random.choice(songs)
+        song = _triggered_choice(conn, station_id, playlist, songs,
+                                 exclude_ids=queued_ids)
+        if song is None:
+            break
         conn.execute(
             "UPDATE station_queue SET position = position + 1"
             " WHERE station_id=? AND is_played=0 AND position >= ?",
