@@ -1355,11 +1355,30 @@ def _hour_block_due_score(conn, station_id: int, playlist,
         # conta como consumido pelo programa (ele ja tem intervalo
         # final proprio); e nao comeca se um programa comeca em
         # ate 3 minutos.
-        for _when in (cycle, est_local,
-                      est_local + timedelta(minutes=3)):
-            if _active_block(_active_schedules(
-                    conn, station_id, _when, consume=False)):
-                return None
+        # Nao usa _active_schedules: programa que ja tocou todas
+        # as pecas some de la (loop_once esgotado) mesmo com a
+        # janela ainda aberta -- foi o vazamento pos-Esportes
+        # 2026-12-22 12:58. Olha a janela agendada direto, do
+        # minuto do disparo (e 2 min antes, programa terminando
+        # no minuto) ate 3 min depois do inicio estimado.
+        _whens = (cycle - timedelta(minutes=2), cycle, est_local,
+                  est_local + timedelta(minutes=3))
+        for _r in conn.execute(
+                "SELECT p.*, s.start_time, s.end_time, s.days,"
+                " s.start_date, s.end_date, s.loop_once"
+                " FROM playlists p JOIN schedule s"
+                " ON s.playlist_id=p.id"
+                " WHERE p.station_id=? AND p.is_enabled=1"
+                " AND s.station_id=?", (station_id, station_id)):
+            _p = dict(_r)
+            if not _is_block_playlist(_p):
+                continue
+            for _when in _whens:
+                if _window_start_date(
+                        _when, _p["start_time"], _p["end_time"],
+                        _p.get("days"), _p.get("start_date") or "",
+                        _p.get("end_date") or "") is not None:
+                    return None
     except Exception:
         pass
     return 50.0 + est_local.minute / 60.0
