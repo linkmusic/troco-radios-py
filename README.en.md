@@ -7,7 +7,7 @@ Troço Rádios (black and orange) with Portuguese texts; the streaming
 engine, AutoDJ, API and database were rewritten in Python for small
 VPSs.
 
-> **Beta.** Test before migrating real stations and back up first.
+> **Stable release 2.2.0.** Back up before migrating real stations.
 > This is **not** the official AzuraCast and is not affiliated with
 > or endorsed by the AzuraCast project.
 

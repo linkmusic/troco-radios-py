@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.2.0 — primeira versão estável
+
+Release fechada acima da versão de trabalho 2.1.13, reunindo
+2.1.1–2.1.13, provado ao vivo na Troço FM (Azure) desde
+2026-12-18:
+
+- Bloco sequencial inteiro na ordem (programa numerado e
+  intervalo comercial), sem varredura, sem vinheta/Hora Certa
+  no meio; redefinir fila só ao reiniciar a transmissão.
+- Intervalos por minuto (:18/:38/:58) sem janela: não vazam
+  antes nem depois de programa agendado.
+- Hora Certa integrada no painel (diferencial), inteira, sem
+  corte; vinheta sem loop com fila morta.
+- Player sem delay de metadado; filtro All da mídia; botão de
+  ouvir em mídia e episódio de podcast (inclusive migrados).
+- 20 idiomas, ajuda própria, instalação em 1 comando, roda em
+  1 CPU / 300 MB para uma estação.
+
 ## 2.1.4 — ouvir episódio migrado e item remoto da fila
 
 - Episódio de podcast migrado (caminho gravado de outra máquina)

@@ -7,9 +7,8 @@ sem MariaDB e sem Redis. A interface é baseada no frontend Vue do
 AutoDJ, API e banco foram reescritos em Python para rodar em VPS
 pequena.
 
-> **Beta.** Use primeiro em ambiente de teste. Faça backup antes de
-> migrar rádios reais e acompanhe os logs nas primeiras transmissões
-> ao vivo. Este projeto **não é o AzuraCast oficial** e não é
+> **Versão estável 2.2.0.** Faça backup antes de migrar rádios
+> reais. Este projeto **não é o AzuraCast oficial** e não é
 > afiliado nem endossado pelo projeto AzuraCast.
 
 [English summary](README.en.md)
